@@ -3,64 +3,19 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#faf5e9">
+  <meta name="theme-color" content="#f4eedf">
   <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex,nofollow">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self' https://ntfy.sh; object-src 'none'; base-uri 'none'; form-action 'none'">
-  <title>Messages · Radio Acacias</title>
+  <title>Acacias</title>
   <link rel="icon" href="./icon-192.png">
-  <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="stylesheet" href="./phone.css">
+  <link rel="manifest" href="./manifest.webmanifest?v=2">
+  <link rel="stylesheet" href="./phone.css?v=2">
 </head>
 <body>
-  <main>
-    <header><img src="./icon-192.png" alt="" width="58" height="58"><span>Radio Acacias</span></header>
-    <h1>Messages à distance</h1>
-    <p id="intro">Associe ce téléphone une fois sur le Wi-Fi de la matrice. Ensuite, tu pourras lui écrire même en 4G.</p>
-    <p id="boot" role="status">Ouverture de la messagerie…</p>
-    <noscript>Active JavaScript pour associer le téléphone et chiffrer les messages.</noscript>
-    <section id="compose" hidden>
-      <form id="send-form">
-        <label for="message">Ton message</label>
-        <textarea id="message" rows="3" maxlength="120" placeholder="À table !" required aria-describedby="size"></textarea>
-        <div class="meta"><small id="size">0 / 120 octets</small></div>
-        <label for="seconds">Durée à l’écran</label>
-        <div class="duration"><input type="number" id="seconds" value="20" min="5" max="120" required inputmode="numeric"><span>secondes</span></div>
-        <button class="primary" id="send">Envoyer à la matrice</button>
-      </form>
-      <p class="feedback" id="delivery" role="status"></p>
-      <button type="button" class="link" id="settings">Régler l’association</button>
-    </section>
-    <section id="setup" hidden>
-      <h2>Associer ce téléphone</h2>
-      <ol>
-        <li><h3>Ouvre la radio sur son Wi-Fi</h3>
-          <label for="address">Adresse locale de la matrice</label>
-          <input id="address" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" inputmode="url" placeholder="192.168.1.85">
-          <a id="open-radio" class="primary" target="_blank" rel="noopener noreferrer" aria-disabled="true">Ouvrir la matrice <span aria-hidden="true">↗</span></a>
-          <p>Dans l’onglet qui s’ouvre, touche <strong>Associer cet ordinateur</strong>. La clé préremplie est celle de ton téléphone.</p>
-        </li>
-        <li><h3>Copie la réponse de la matrice</h3>
-          <label for="peer">Clé publique de la matrice</label>
-          <input id="peer" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Colle ici la clé de l’autre onglet">
-          <button id="check-peer" type="button">Afficher le repère</button>
-        </li>
-        <li id="compare" hidden><h3>Compare les deux repères</h3>
-          <output id="fingerprint"></output>
-          <p>Si ce repère correspond à celui de l’écran physique, retourne dans l’onglet de la matrice, saisis ses six chiffres et touche <strong>Valider le code</strong>.</p>
-          <button id="finish" class="primary" type="button">J’ai validé sur la matrice</button>
-        </li>
-      </ol>
-      <p id="setup-error" class="feedback" role="alert"></p>
-      <button id="cancel" type="button" class="link" hidden>Revenir au message</button>
-      <details><summary>Version de la matrice et clé du téléphone</summary>
-        <p>La matrice doit utiliser le firmware <strong>v1.2.0 ou plus récent</strong>. <a id="firmware" target="_blank" rel="noopener noreferrer">Ouvrir sa page de mise à jour</a></p>
-        <p>Si la clé du téléphone manque dans l’autre onglet, copie-la ici puis colle-la dans la page de la radio.</p>
-        <input id="phone-key" aria-label="Clé publique du téléphone" readonly><button id="copy-key" type="button">Copier ma clé publique</button>
-      </details>
-    </section>
-    <footer><p>La clé privée reste dans ce navigateur. Le téléphone chiffre le texte avant de l’envoyer au relais ntfy.sh.</p>
-      <button type="button" class="link" id="install" hidden>Ajouter à l’écran d’accueil</button>
-    </footer>
+  <main id="page">
+    <header class="signature"><div class="record" aria-hidden="true"></div><h1>Acacias</h1></header>
+    <div id="panel"></div>
   </main>
-  <script type="module" src="./phone.mjs"></script>
+  <script type="module" src="./phone.mjs?v=2"></script>
 </body></html>

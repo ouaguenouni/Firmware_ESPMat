@@ -859,15 +859,16 @@ void setup() {
   WiFi.setSleep(false);
   beginHomeWiFi();
 
-  const char* headers[] = {"X-Matrix-Control", "Accept-Encoding"};
-  server.collectHeaders(headers, 2);
+  const char* headers[] = {"X-Matrix-Control", "Accept-Encoding", "Origin"};
+  server.collectHeaders(headers, 3);
   registerFirmwareUpdate(server);
   RemoteMessages::begin(server,settings);
   const auto panelTools = []() { sendPage(WEB_UI); };
   server.on("/", HTTP_GET, []() { sendPage(wifiSetupVisible() ? WEB_UI : MUSIC_UI); });
   server.on("/music", HTTP_GET, []() { sendPage(MUSIC_UI); });
   server.on("/radio", HTTP_GET, [](){
-    server.sendHeader("Referrer-Policy","no-referrer");server.sendHeader("X-Frame-Options","DENY");
+    server.sendHeader("Referrer-Policy","same-origin");server.sendHeader("X-Frame-Options","DENY");
+    server.sendHeader("Cache-Control","no-store");
     server.send_P(200,"text/html; charset=utf-8",radioPage);
   });
   server.on("/api/radio", HTTP_GET, [](){
@@ -1038,7 +1039,7 @@ void loop() {
       panel->fillScreen(0);
       panel->setFont(&TomThumb);
       panel->setTextSize(1);
-      setupLine(updatePin?"CODE MAJ":"LIEN ORDI", 1, panel->color565(70, 195, 230));
+      setupLine(updatePin?"CODE MAJ":"APPAREIL", 1, panel->color565(70, 195, 230));
       if(!updatePin)setupLine(RemoteMessages::fingerprint(),9,panel->color565(255,175,85));
       panel->setFont(nullptr);
       setupLine(code, updatePin?16:20, panel->color565(255, 240, 200));

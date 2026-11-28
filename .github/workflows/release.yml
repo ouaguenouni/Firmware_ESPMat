@@ -38,6 +38,7 @@ jobs:
           sudo apt-get install -y libmbedtls-dev
           c++ -std=c++11 -Iinclude tests/remote_peer.cpp -lmbedcrypto -o "$RUNNER_TEMP/matrix-peer"
           node tests/remote_message_test.mjs "$RUNNER_TEMP/matrix-peer"
+          node tests/message_pairing_browser.mjs "$RUNNER_TEMP/matrix-peer"
       - run: node tests/codec_test.mjs && node tests/modules_test.mjs
       - run: python tools/package_release.py --tag "$TAG"
       - run: python tests/update_release_test.py

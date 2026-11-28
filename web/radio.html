@@ -1,5 +1,5 @@
 <!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="referrer" content="no-referrer"><title>Les cadrans · Radio Acacias</title>
+<meta name="referrer" content="same-origin"><title>Les cadrans · Radio Acacias</title>
 <style>
 :root{font:16px/1.5 "DM Sans",system-ui,sans-serif;color:#332a20;background:#f5eedf}
 body{max-width:44rem;margin:auto;padding:1.3rem}header,nav,.actions{display:flex;align-items:center;justify-content:space-between;gap:.6rem;flex-wrap:wrap}header{border-bottom:1px solid #c7b8a2;padding-bottom:.7rem}
@@ -19,16 +19,15 @@ form,section{padding:.75rem 0}label{display:block;font-weight:600;margin:.5rem 0
 <button class="primary">Associer mon compte Spotify</button></form>
 <form id="finish" hidden><label for="returned">Adresse de retour de Spotify</label><p>Après avoir accepté chez Spotify, copie l’adresse complète de l’onglet de retour ici, même si cet onglet indique que la connexion a échoué.</p><input id="returned" type="url" required autocomplete="off" spellcheck="false" placeholder="http://127.0.0.1:43819/callback?…"><div class="actions"><button>Terminer l’association</button></div></form>
 <p><button id="forget" hidden>Dissocier mon compte</button></p></section><p id="error" role="alert"></p>
-<section id="messages"><h2>Messages à distance</h2>
-<p>L’ordinateur chiffre le texte avant de l’envoyer au relais ntfy.sh. La matrice le récupère par Internet, l’affiche, puis reprend son cadran.</p>
-<p id="msg-status" role="status"></p>
-<form id="msg-start"><label for="msg-key">Clé publique de ton ordinateur</label><p>Sur ton ordinateur, la commande <code>matrice cle</code> te donne la ligne à coller ici.</p>
-<input id="msg-key" required maxlength="360" autocomplete="off" spellcheck="false" placeholder="ecdsa-sha2-nistp256 …">
-<button>Associer cet ordinateur</button></form><button id="msg-remove" hidden>Retirer l’ordinateur associé</button>
-<form id="msg-confirm" hidden><div id="msg-exchange"><label for="msg-peer">Clé publique de la matrice</label><input id="msg-peer" readonly>
-<p>Sur ton ordinateur, tape <code>matrice lier</code> suivi de cette clé. Compare le repère obtenu à celui de l’écran de la matrice.</p></div>
-<label for="msg-pin">Six chiffres affichés sur la matrice</label><input id="msg-pin" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off">
-<button>Valider le code</button></form><p id="msg-error" role="alert"></p></section></main>
+<section id="messages"><h2>Appareils associés</h2>
+<p id="msg-status" role="status">Lecture des associations…</p>
+<p>Sur le téléphone ou l’ordinateur à associer, ouvre cette page sur le Wi-Fi de la matrice. Garde le même navigateur. Une fois associé, cet appareil pourra écrire depuis une autre connexion.</p>
+<button id="msg-add" class="primary" disabled>Associer cet appareil</button>
+<button id="msg-remove" hidden>Tout désassocier</button>
+<details><summary>Utiliser le terminal de l’ordinateur</summary><p>Sur ce Wi-Fi, lance <code id="msg-command"></code>. Compare le repère, puis saisis dans le terminal les six chiffres de l’écran.</p></details>
+<form id="msg-confirm" hidden><label for="msg-pin">Pour retirer tous les accès, saisis les six chiffres de la matrice</label>
+<input id="msg-pin" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off">
+<button>Confirmer la désassociation</button></form><p id="msg-error" role="alert"></p></section></main>
 <script>
 'use strict';
 const $=id=>document.getElementById(id),callback='http://127.0.0.1:43819/callback';
@@ -36,7 +35,7 @@ const canvas=$('screen'),ctx=canvas.getContext('2d');let popup,state='',timer;
 const report=e=>{$('error').textContent=e.message;};
 async function request(path,fields){
   const res=await fetch(path,{method:fields?'POST':'GET',headers:fields?{'X-Matrix-Control':'1'}:{},body:fields?new URLSearchParams(fields):undefined,cache:'no-store'});
-  const data=await res.json();if(!res.ok)throw Error(data.error||'La matrice ne répond pas.');return data;
+  const data=await res.json();if(!res.ok)throw Object.assign(Error(data.error||'La matrice ne répond pas.'),{reason:data.reason});return data;
 }
 function render(bytes){
   if(bytes.length!==1072)throw Error('Aperçu incomplet.');
@@ -83,35 +82,64 @@ window.addEventListener('message',e=>{
   if(e.data?.type==='matrix-spotify-callback')finish(e.data.url).catch(report);
 });
 $('forget').onclick=async()=>{try{await request('/api/radio/spotify',{action:'forget'});await refresh();}catch(e){report(e);}};
-function msgError(e){$('msg-error').textContent=e.message;}
+const app='https://ouaguenouni.com/Firmware_ESPMat/?v=2', inviteKey='acacias.invitation';
+const msgApi=fields=>request('/api/messages',fields);
+const msgError=e=>{$('msg-error').textContent=e.message;};
+let removeToken='';
+function openApp(step,fields){
+  const url=new URL(app);url.hash=step+'?'+new URLSearchParams(fields);
+  location.replace(url.href);
+}
 async function msgStatus(){
-  const value=await request('/api/messages');$('msg-remove').hidden=!value.paired;
-  $('msg-status').textContent=value.paired?'Un ordinateur est associé.':'Aucun ordinateur associé.';
-  if(value.paired && $('msg-confirm').hidden){
-    $('msg-status').textContent+=' Clé publique de la matrice pour la commande « matrice lier » : '+value.peer;
-    $('msg-status').style.overflowWrap='anywhere';
-  }
+  const {count,capacity}=await msgApi();
+  $('msg-status').textContent=count?count+' / '+capacity+' appareils associés.':'Aucun appareil associé.';
+  $('msg-remove').hidden=!count;$('msg-add').disabled=false;
 }
-async function msgStart(action){
-  $('msg-error').textContent='';
-  const out=await request('/api/messages',{action,public:$('msg-key').value.trim()});
-  $('msg-peer').value=out.peer;$('msg-exchange').hidden=action==='remove';$('msg-pin').value='';
-  $('msg-confirm').hidden=false;
-}
-$('msg-start').onsubmit=e=>{e.preventDefault();msgStart('start').catch(msgError);};
-$('msg-remove').onclick=()=>msgStart('remove').catch(msgError);
-$('msg-peer').onclick=e=>e.target.select();
+$('msg-command').textContent='matrice associer '+location.origin;
+$('msg-add').onclick=async()=>{
+  $('msg-add').disabled=true;$('msg-error').textContent='';
+  try{
+    const {token}=await msgApi({action:'invite'});
+    sessionStorage.setItem(inviteKey,token);
+    openApp('invitation',{token,radio:location.origin});
+  }catch(e){msgError(e);$('msg-add').disabled=false;}
+};
+$('msg-remove').onclick=async()=>{
+  try{
+    const {token}=await msgApi({action:'remove'});
+    if(!token){await msgStatus();return;}
+    removeToken=token;$('msg-pin').value='';$('msg-confirm').hidden=false;
+    $('msg-error').textContent='';$('msg-pin').focus();
+  }catch(e){msgError(e);}
+};
 $('msg-confirm').onsubmit=async e=>{
   e.preventDefault();
-  try{await request('/api/messages',{action:'confirm',peer:$('msg-peer').value,code:$('msg-pin').value});
-    $('msg-confirm').hidden=true;$('msg-pin').value='';$('msg-error').textContent='';await msgStatus();
+  try{
+    await msgApi({action:'revoke',token:removeToken,code:$('msg-pin').value});
+    removeToken='';$('msg-confirm').hidden=true;$('msg-pin').value='';
+    sessionStorage.removeItem(inviteKey);$('msg-error').textContent='';await msgStatus();
   }catch(err){msgError(err);}
 };
-if(location.hash.startsWith('#messages?')){
-  const pub=new URLSearchParams(location.hash.split('?')[1]).get('cle');
-  if(pub)$('msg-key').value=pub.slice(0,360);
-  $('messages').scrollIntoView();
+async function resumeApp(){
+  const [step,raw]=location.hash.slice(1).split('?');
+  if(step!=='app-key' && step!=='app-proof')return;
+  history.replaceState(null,'',location.pathname+'#messages');
+  const params=new URLSearchParams(raw),token=params.get('token');
+  if(!token || sessionStorage.getItem(inviteKey)!==token)throw Error('Rouvre cette page dans le même navigateur et touche « Associer cet appareil ».');
+  if(step==='app-key'){
+    const {peer}=await msgApi({action:'start',token,public:params.get('public')||''});
+    openApp('repere',{token,peer});
+  }else{
+    let reply;
+    try{reply=await msgApi({action:'confirm',token,proof:params.get('proof')||''});}
+    catch(e){
+      if(e.reason==='code'){openApp('ressaisir',{token});return;}
+      throw e;
+    }
+    openApp('valide',{token,receipt:reply.receipt});
+  }
 }
 msgStatus().catch(msgError);
+resumeApp().catch(msgError);
 document.addEventListener('visibilitychange',watch);watch();
 </script></html>

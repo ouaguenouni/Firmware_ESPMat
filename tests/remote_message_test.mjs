@@ -3,11 +3,12 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { generateKeyPairSync } from 'node:crypto';
 import { createInterface } from 'node:readline';
-import { publicLine, derive, seal } from '../tools/matrice.mjs';
+import { publicLine, derive, seal, pairingTag } from '../tools/matrice.mjs';
 import * as android from '../docs/message-crypto.mjs';
 
 const privateKey=()=>generateKeyPairSync('ec',{namedCurve:'prime256v1'}).privateKey;
 const sender=privateKey(), now=1700000000, stamp=now*1000;
+const token='0123456789abcdef0123456789abcdef', pin='057921';
 const native=spawn(process.argv[2],[String(now)],{stdio:['pipe','pipe','inherit']});
 const exit=once(native,'exit');
 const reader=createInterface({input:native.stdout})[Symbol.asyncIterator]();
@@ -18,8 +19,13 @@ async function roundtrip(line){
   return reply.value;
 }
 try {
-  const [peer,check]=(await roundtrip(publicLine(sender))).split(' ');
+  const [peer,check,proof,receipt]=(await roundtrip(publicLine(sender))).split(' ');
   const keys=derive(sender,peer);assert.equal(keys.check,check);
+  assert.equal(pairingTag(keys.aes,token,pin),proof);
+  assert.equal(pairingTag(keys.aes,token),receipt);
+  assert.notEqual(pairingTag(keys.aes,token,'057922'),proof);
+  assert.notEqual(pairingTag(keys.aes,token.slice(1)+'0',pin),proof);
+  assert.notEqual(proof,receipt);
   const different=derive(privateKey(),peer);
   const text='À table !',packet=seal(keys.aes,text,20,stamp);
   const corrupted=Buffer.from(packet,'base64');corrupted[15]^=2;
@@ -43,8 +49,10 @@ const radio=spawn(process.argv[2],[String(now)],{stdio:['pipe','pipe','inherit']
 const finished=once(radio,'exit'), output=createInterface({input:radio.stdout})[Symbol.asyncIterator]();
 try {
   radio.stdin.write(await android.publicLine(phone)+'\n');
-  const [peer,check]=(await output.next()).value.split(' '), box=await android.mailbox(phone,peer);
+  const [peer,check,proof,receipt]=(await output.next()).value.split(' '), box=await android.mailbox(phone,peer);
   assert.equal(box.check,check);
+  assert.equal(await android.pairingTag(box.mac,token,pin),proof);
+  assert.equal(await android.pairingTag(box.mac,token),receipt);
   assert.equal(box.aes.extractable,false);
   const packet=await android.encryptMessage(box.aes,'Coucou depuis Android !',25,stamp);
   radio.stdin.write(packet+'\n'+packet+'\n');

@@ -1,13 +1,13 @@
 {
   "id": "./",
-  "name": "Radio Acacias · Messages",
-  "short_name": "Radio Acacias",
+  "name": "Acacias",
+  "short_name": "Acacias",
   "lang": "fr",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#faf5e9",
-  "theme_color": "#faf5e9",
+  "background_color": "#f4eedf",
+  "theme_color": "#f4eedf",
   "icons": [
     {"src":"./icon-192.png","sizes":"192x192","type":"image/png","purpose":"any maskable"},
     {"src":"./icon-512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}

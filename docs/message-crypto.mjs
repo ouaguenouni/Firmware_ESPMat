@@ -3,6 +3,7 @@ const domain = utf8.encode('ESPMat messages v1');
 const sshType = 'ecdsa-sha2-nistp256';
 const join = (...parts) => new Uint8Array(parts.flatMap(part => Array.from(part)));
 const b64 = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes)));
+const hex = bytes => Array.from(bytes, n=>n.toString(16).padStart(2,'0')).join('');
 
 function sshString(bytes) {
   const length = new Uint8Array(4);
@@ -19,7 +20,7 @@ export async function publicLine(pair) {
 }
 export async function mailbox(pair, peerText) {
   const peer = peerText.trim();
-  if (!/^[A-Za-z0-9+/]{87}=$/.test(peer)) throw Error('Copie toute la clé publique de la matrice.');
+  if (!/^[A-Za-z0-9+/]{87}=$/.test(peer)) throw Error('La clé publique de la matrice est incomplète.');
   const radio = Uint8Array.from(atob(peer), value=>value.charCodeAt(0));
   if (radio[0]!==4 || b64(radio)!==peer) throw Error('La clé publique de la matrice est invalide.');
   const algorithm = {name:'ECDH',namedCurve:'P-256'};
@@ -32,9 +33,12 @@ export async function mailbox(pair, peerText) {
   const raw = await crypto.subtle.deriveBits({name:'HKDF',hash:'SHA-256',salt:domain,info:join(sender,radio)},material,256);
   const mac = await crypto.subtle.importKey('raw',raw,{name:'HMAC',hash:'SHA-256'},false,['sign']);
   const ids = new Uint8Array(await crypto.subtle.sign('HMAC',mac,utf8.encode('mailbox')));
-  const hex = bytes => Array.from(bytes, n=>n.toString(16).padStart(2,'0')).join('');
   const aes = await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['encrypt']);
-  return {aes,topic:'espmat-'+hex(ids.subarray(0,16)),check:hex(ids.subarray(16,19)).toUpperCase()};
+  return {aes,mac,topic:'espmat-'+hex(ids.subarray(0,16)),check:hex(ids.subarray(16,19)).toUpperCase()};
+}
+export async function pairingTag(mac,token,pin){
+  const label=pin===undefined?'ESPMat accepted v2 '+token:'ESPMat confirm v2 '+token+' '+pin;
+  return hex(new Uint8Array(await crypto.subtle.sign('HMAC',mac,utf8.encode(label))));
 }
 export async function encryptMessage(aes, text, seconds, stamp=Date.now()) {
   const content=utf8.encode(text);

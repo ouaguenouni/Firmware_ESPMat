@@ -23,32 +23,31 @@ Une fois associé, l’ESP32 consulte Spotify lui-même, environ toutes les huit
 
 ## Envoyer un message depuis Internet
 
-À partir de **v1.2.0**, ton téléphone ou ton ordinateur peut envoyer du texte chiffré au cadran depuis un autre Wi-Fi ou un partage de connexion 4G. La radio se connecte en HTTPS au relais public ntfy.sh. Le relais voit un identifiant aléatoire et l’heure de l’envoi. Seuls la radio et l’appareil associé possèdent la clé du texte. [API du relais](https://docs.ntfy.sh/subscribe/api/)
+La version **v1.3.0** retire toutes les associations de messages des versions précédentes au premier démarrage. Dans **Cadrans rétro → Appareils associés** (`/radio#messages`), le compteur doit alors indiquer **Aucun appareil associé**. L’ESP32 conserve ensuite jusqu’à quatre appareils, chacun avec sa propre clé. Les nouvelles associations survivent aux redémarrages.
 
-### Depuis un téléphone Android
+### Associer un téléphone ou un navigateur d’ordinateur
 
-Ouvre [Radio Acacias · Messages](https://ouaguenouni.com/Firmware_ESPMat/) dans Chrome. Une première fois, sur le Wi-Fi de la matrice, indique son adresse locale et touche **Ouvrir la matrice**. Le bouton **Associer cet ordinateur** du firmware v1.2.0 accepte la clé du téléphone préremplie. Copie la clé publique renvoyée dans l’onglet de messagerie. Compare le repère affiché avec celui de l’écran physique, saisis les six chiffres dans l’onglet de la matrice, puis confirme dans la messagerie.
+1. Connecte **l’appareil à associer** au Wi-Fi de la matrice. Dans son navigateur habituel, en mode normal, ouvre la page locale **Cadrans rétro → Appareils associés**.
+2. Touche **Associer cet appareil**, puis **Continuer**. Garde le même onglet pendant les allers-retours entre le cadran et la page Acacias. L’invitation dure trois minutes.
+3. Compare le **repère de six caractères** du navigateur avec celui de l’écran physique. S’ils correspondent, saisis dans le navigateur les **six chiffres** affichés en dessous et touche **Valider l’association**. Attends **Appareil associé**.
+4. Enregistre la [page Acacias](https://ouaguenouni.com/Firmware_ESPMat/) en favori. Sur Android, tu peux aussi utiliser **Ajouter à l’écran d’accueil** dans Chrome. Sur un autre Wi-Fi ou en 4G/5G, rouvre-la dans ce même navigateur, écris ton texte, choisis la durée et touche **Envoyer**.
 
-Depuis la 4G ou un autre Wi-Fi, écris ton texte, choisis la durée et touche **Envoyer à la matrice**. Dans le menu de Chrome, **Ajouter à l’écran d’accueil** permet de retrouver la messagerie. Utilise le même navigateur en mode normal. Effacer ses données demande une nouvelle association. La matrice accepte un appareil émetteur à la fois.
+La clé privée reste dans le navigateur. Effacer ses données, changer de navigateur ou utiliser un autre profil demande une nouvelle association. Un visiteur ordinaire voit la signature Acacias. Aucun formulaire d’association n’est proposé sur l’accueil public.
 
-La messagerie est hébergée sur GitHub Pages. Pour la republier après une modification de `docs/` enregistrée dans Git, lance `git subtree push --prefix=docs origin gh-pages`.
+### Associer un ordinateur pour utiliser le terminal
 
-### Depuis un ordinateur
+1. Utilise Node.js 20 ou plus récent et le fichier `matrice.mjs` de la [dernière version](https://github.com/ouaguenouni/Firmware_ESPMat/releases/latest/download/matrice.mjs). Les exemples ci-dessous utilisent le raccourci `matrice`. Tu peux le remplacer par `node /chemin/vers/matrice.mjs` (ou par `node .\matrice.mjs` dans PowerShell).
+2. Connecte l’ordinateur au Wi-Fi de la matrice. Sa page locale **Appareils associés → Utiliser le terminal de l’ordinateur** indique la commande `matrice associer http://ADRESSE-DE-LA-MATRICE`.
+3. Compare le repère du terminal avec celui du cadran. S’ils correspondent, saisis dans le terminal les six chiffres de l’écran. Le terminal confirme l’association.
+4. Depuis une autre connexion, utilise `matrice "À table !"` pour 20 secondes, ou `matrice --duree 30 "J’arrive"` pour 30 secondes. La clé privée du terminal reste dans `~/.config/espmat/ordinateur.pem`.
 
-Sur l’ordinateur, utilise Node.js 20 ou plus récent. La commande est fournie dans le dépôt sous `./tools/matrice.mjs` et dans les [fichiers de la version](https://github.com/ouaguenouni/Firmware_ESPMat/releases/latest). Tu peux lancer directement `./tools/matrice.mjs` à la place de `matrice`. Si `~/.local/bin` figure dans ton PATH, la commande suivante crée le raccourci depuis le dossier du dépôt.
+### Gérer les accès
 
-```sh
-mkdir -p ~/.local/bin
-ln -s "$PWD/tools/matrice.mjs" ~/.local/bin/matrice
-```
+Sur le réseau local, **Tout désassocier → Confirmer la désassociation** retire tous les émetteurs après saisie du code affiché sur la matrice. Le compteur revient à zéro. Sur un ancien appareil, **Oublier l’association dans ce navigateur** ou la commande `matrice oublier` efface aussi le lien mémorisé localement.
 
-1. Une fois à la maison, lance `matrice associer http://ADRESSE-DE-LA-MATRICE`. Compare le repère affiché dans le terminal à celui de la matrice, puis saisis dans le terminal les six chiffres de l’écran.
-2. Si seul le téléphone accède à la matrice, lance `matrice cle --lien http://ADRESSE-DE-LA-MATRICE` et ouvre le lien sur le téléphone. Touche **Associer cet ordinateur**. Copie la clé publique de la matrice dans `matrice lier CLE-DE-LA-MATRICE` sur l’ordinateur, compare les repères et valide les six chiffres sur le téléphone.
-3. Depuis n’importe quelle connexion Internet, lance `matrice "À table !"` pour un affichage de 20 secondes. Avec `matrice --duree 30 "J’arrive dans cinq minutes"`, l’affichage dure 30 secondes. La durée peut aller de 5 à 120 secondes. Les messages longs sont répartis sur plusieurs pages.
+La matrice relève ensemble les boîtes chiffrées des appareils associés environ toutes les 16 secondes lorsqu’elle est connectée à Internet. Elle affiche le message le plus récent pendant 5 à 120 secondes, puis reprend son cadran. Les messages expirent après deux minutes. Le mode haut-parleur Bluetooth suspend la relève. La confirmation d’envoi indique que le relais a reçu le message.
 
-La matrice consulte sa boîte environ toutes les 16 secondes quand le Wi-Fi est disponible. Si plusieurs messages arrivent ensemble, le plus récent prend la place. Une interruption de plus de deux minutes rend le message trop ancien. Le mode haut-parleur Bluetooth réserve la radio réseau et suspend la relève. Les cadrans actifs, y compris Spotify, reprennent après l’affichage.
-
-La clé dédiée P-256, compatible avec OpenSSH, reste dans `~/.config/espmat/ordinateur.pem`. L’échange ECDH et HKDF-SHA256 donnent une clé AES-256-GCM différente pour chaque association. La matrice mémorise le dernier horodatage accepté pour écarter les renvois, même après un redémarrage. Pour révoquer l’accès, ouvre **Messages à distance** sur `/radio`, choisis **Retirer l’ordinateur associé** et confirme sur place.
+La page est hébergée sur GitHub Pages. Pour publier une nouvelle version de `docs/` déjà enregistrée dans Git, lance `git subtree push --prefix=docs origin gh-pages`.
 
 ## Installer le mode Wi-Fi une première fois
 
