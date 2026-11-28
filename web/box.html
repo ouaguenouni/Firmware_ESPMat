@@ -1,6 +1,11 @@
 <!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer"><meta name="theme-color" content="#f4eedf"><title>Radio Acacias</title>
+<link rel="manifest" href="/radio.webmanifest">
+<link rel="apple-touch-icon" sizes="192x192" href="/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Radio Acacias">
 <style>
 :root{font:16px/1.5 "DM Sans",system-ui,sans-serif;color:#302b23;background:#f4eedf;--line:#cbbaa1;--orange:#87472f;--paper:#fff9ec}
 *{box-sizing:border-box}body{max-width:43rem;margin:auto;padding:1.15rem clamp(1rem,4vw,2rem) 4rem}header,.row{display:flex;align-items:center;justify-content:space-between;gap:.6rem}header{border-bottom:1px solid var(--line);padding-bottom:.75rem}header b{font:600 1.35rem Georgia,serif;letter-spacing:-.04em}h1,h2{font-family:Baskerville,Georgia,serif;font-weight:500;line-height:1.1;letter-spacing:-.035em}h1{font-size:clamp(2.4rem,8vw,3.4rem);margin:1.5rem 0 1rem}h2{font-size:1.6rem;margin:.2rem 0 .65rem}p{margin:.55rem 0}section{padding:1rem 0;border-bottom:1px solid var(--line)}a{color:var(--orange)}button,input,textarea{font:inherit}button,.action{display:inline-block;cursor:pointer;color:#403223;background:var(--paper);border:1px solid #aa957a;border-radius:.45rem;padding:.55rem .8rem;min-height:44px}button:disabled{opacity:.6}button.primary,.action{color:#fff8e8;background:var(--orange);border-color:var(--orange)}.action{text-decoration:none}#gear{font-family:system-ui,sans-serif;font-size:1.45rem;line-height:1;width:44px;padding:0}.grid{display:grid;grid-template-columns:1fr 1fr;gap:clamp(.6rem,2vw,1.1rem)}.card{display:block;text-align:left;padding:.45rem;overflow:hidden;width:100%;background:var(--paper)}.card[aria-pressed=true]{border:2px solid var(--orange);padding:calc(.45rem - 1px)}.card .name{display:block;font-weight:650;margin:.4rem .2rem .1rem}.card .choice{font-size:.85rem;color:var(--orange);visibility:hidden}.card[aria-pressed=true] .choice{visibility:visible}.thumb{display:block;aspect-ratio:2;background-image:url(/themes.png);background-repeat:no-repeat;background-size:100% 400%;image-rendering:pixelated;border-radius:.18rem;background-color:#30291f}label{display:block;font-weight:600;margin:.7rem 0 .2rem}input,textarea{width:100%;border:1px solid #aa957a;border-radius:.4rem;padding:.55rem;background:#fffdf6;color:inherit}input[type=checkbox]{width:auto}form button,.actions{margin:.55rem 0}.row{flex-wrap:wrap}.row h2,.row p{margin:0}details{margin:.75rem 0}summary{cursor:pointer}code,.text{overflow-wrap:anywhere}.text{white-space:pre-wrap}.mail{width:100%;display:flex;justify-content:space-between;gap:1rem;text-align:left;margin:.35rem 0}.mail b{overflow-wrap:anywhere}.mail span{color:var(--orange)}#error,#msg-error{color:#8a362a}#error:empty,#msg-error:empty{display:none}:focus-visible{outline:3px solid #3c705c;outline-offset:3px}[hidden]{display:none!important}
@@ -15,6 +20,12 @@
 <div id="reader" hidden><p><button id="back-mail">‹ Les cadrans</button></p><h1 id="subject" class="text"></h1><p id="full" class="text"></p><p id="left"></p><form id="answer"><label for="reply">Réponse courte (facultatif)</label><input id="reply" maxlength="160" autocomplete="off"><button class="primary" id="ack">Marquer comme lu et retirer</button></form></div>
 <div id="settings" hidden><p><button id="back">‹ Les cadrans</button></p><h1>Réglages</h1>
 <section><h2>Firmware</h2><p id="version"></p><a class="action" href="/firmware">Mise à jour par Wi-Fi</a></section>
+<section><h2>Télécommande sur iPhone</h2>
+<p>Dans Safari, ouvre <a href="/radio">les cadrans</a>, puis touche <strong>Partager → Sur l’écran d’accueil</strong>. Si l’option apparaît, active <strong>Ouvrir comme app web</strong>, puis touche <strong>Ajouter</strong>.</p>
+<details><summary>Télécharger l’icône de cette boîte</summary>
+<p>Ce profil ajoute une icône Radio Acacias qui ouvre les cadrans sur le Wi-Fi de la boîte.</p>
+<a class="action" href="/radio.mobileconfig">Télécharger pour iPhone</a>
+<p>Autorise le téléchargement dans Safari, puis ouvre <strong>Réglages → Profil téléchargé → Installer</strong> sur l’iPhone.</p></details></section>
 <section><h2>Microsillon · Spotify</h2><p>Le vinyle prend la place des bus pendant la lecture. À la pause, ton cadran revient.</p>
 <p id="status" role="status">Connexion à la radio…</p><a id="track" target="_blank" rel="noreferrer" hidden>Ouvrir le morceau sur Spotify</a>
 <form id="pair"><label for="client">Client ID public Spotify</label><input id="client" required pattern="[0-9a-fA-F]{32}" maxlength="32" autocomplete="off" spellcheck="false">

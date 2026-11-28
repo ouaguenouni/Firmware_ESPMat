@@ -1,0 +1,15 @@
+{
+  "id": "/radio",
+  "name": "Radio Acacias",
+  "short_name": "Radio Acacias",
+  "lang": "fr",
+  "start_url": "/radio",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f4eedf",
+  "theme_color": "#f4eedf",
+  "icons": [
+    {"src": "/apple-touch-icon.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
+    {"src": "/radio-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+  ]
+}

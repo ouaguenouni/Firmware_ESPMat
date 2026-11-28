@@ -1,8 +1,11 @@
+import base64
 import json
 from pathlib import Path
+import plistlib
 import sys
 import tempfile
 import unittest
+from uuid import UUID
 from zipfile import ZipFile
 
 root = Path(__file__).resolve().parents[1]
@@ -12,6 +15,28 @@ from package_release import image, package
 
 
 class FirmwareUpdateTest(unittest.TestCase):
+    def test_iphone_home_screen_in_box_release(self):
+        firmware = (root / 'dist/firmware.bin').read_bytes()
+        template = (root / 'web/radio.mobileconfig.in').read_bytes()
+        manifest = (root / 'web/radio.webmanifest').read_bytes()
+        icon = (root / 'docs/icon-192.png').read_bytes()
+        for resource in (template, manifest, icon, (root / 'docs/icon-512.png').read_bytes()):
+            self.assertTrue(resource in firmware)
+        app = json.loads(manifest)
+        self.assertEqual((app['start_url'], app['scope'], app['display']), ('/radio', '/', 'standalone'))
+        self.assertEqual(app['icons'][0]['src'], '/apple-touch-icon.png')
+        profile = plistlib.loads(template.replace(b'@HOST@', b'matrix-123456')
+                                 .replace(b'@NODE@', b'abc123123456')
+                                 .replace(b'@ICON@', base64.b64encode(icon)))
+        self.assertEqual(profile['PayloadType'], 'Configuration')
+        clip, = profile['PayloadContent']
+        self.assertEqual(clip['PayloadType'], 'com.apple.webClip.managed')
+        self.assertEqual(clip['URL'], 'http://matrix-123456.local/radio')
+        self.assertEqual(clip['Label'], app['name'])
+        self.assertTrue(clip['FullScreen'] and clip['IsRemovable'])
+        self.assertEqual(clip['Icon'], icon)
+        self.assertNotEqual(UUID(profile['PayloadUUID']), UUID(clip['PayloadUUID']))
+
     def test_boot_selection(self):
         # The first entry is identical to Espressif's boot_app0.bin.
         first, second = boot_selection(0), boot_selection(1)

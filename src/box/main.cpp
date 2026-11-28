@@ -1,5 +1,6 @@
 #include <Arduino.h>
 #include <ArduinoJson.h>
+#include <base64.h>
 #include <DNSServer.h>
 #include <ESPmDNS.h>
 #include <WebServer.h>
@@ -13,6 +14,10 @@
 #include "UpdateMaintenance.h"
 
 extern const char page[] asm("_binary_web_box_html_start");
+extern const char radioManifest[] asm("_binary_web_radio_webmanifest_start");
+extern const char clipTemplate[] asm("_binary_web_radio_mobileconfig_in_start");
+extern const uint8_t icon192[] asm("_binary_docs_icon_192_png_start"),icon192End[] asm("_binary_docs_icon_192_png_end");
+extern const uint8_t icon512[] asm("_binary_docs_icon_512_png_start"),icon512End[] asm("_binary_docs_icon_512_png_end");
 extern const uint8_t art[] asm("_binary_media_box_themes_png_start"),artEnd[] asm("_binary_media_box_themes_png_end");
 namespace {
 class BoxServer : public WebServer {
@@ -37,6 +42,24 @@ bool control(){
 void home(){
   server.sendHeader("Referrer-Policy","no-referrer");server.sendHeader("X-Frame-Options","DENY");server.sendHeader("Cache-Control","no-store");
   server.send_P(200,"text/html; charset=utf-8",page);
+}
+void iphoneProfile(){
+  char node[13];
+  snprintf(node,sizeof(node),"%012llx",(unsigned long long)(ESP.getEfuseMac() & 0xffffffffffffULL));
+  const size_t iconSize=icon192End-icon192;
+  const String icon=base64::encode(icon192,iconSize);
+  String profile;
+  if(icon.length()<4*((iconSize+2)/3) || !profile.reserve(strlen(clipTemplate)+icon.length()+128)){
+    error(503,"Mémoire insuffisante pour créer le profil. Réessaie dans un instant.");
+    return;
+  }
+  profile+=clipTemplate;
+  profile.replace("@NODE@",node);
+  profile.replace("@HOST@",host);
+  profile.replace("@ICON@",icon);
+  server.sendHeader("Cache-Control","no-store");
+  server.sendHeader("Content-Disposition","attachment; filename=\"Radio-Acacias.mobileconfig\"");
+  server.send(200,"application/x-apple-aspen-config",profile);
 }
 void startAP(){
   if(!ap){WiFi.mode(WIFI_AP_STA);ap=WiFi.softAP(apName.c_str(),apPass.c_str());if(ap)dns.start(53,"*",WiFi.softAPIP());}
@@ -65,6 +88,10 @@ void network(){
 }
 void routes(){
   for(const char* path:{"/","/radio","/panel","/setup"})server.on(path,HTTP_GET,home);
+  server.on("/radio.webmanifest",HTTP_GET,[](){server.send_P(200,"application/manifest+json",radioManifest);});
+  server.on("/apple-touch-icon.png",HTTP_GET,[](){server.send_P(200,"image/png",(const char*)icon192,icon192End-icon192);});
+  server.on("/radio-512.png",HTTP_GET,[](){server.send_P(200,"image/png",(const char*)icon512,icon512End-icon512);});
+  server.on("/radio.mobileconfig",HTTP_GET,iphoneProfile);
   server.on("/themes.png",HTTP_GET,[](){server.send_P(200,"image/png",(const char*)art,artEnd-art);});
   server.on("/api/radio",HTTP_GET,[](){
     StaticJsonDocument<1536> d;d["edition"]="Acacias/box/1";d["version"]=ESPMAT_VERSION;d["layout"]=BoxThemes::ids[BoxDial::theme()];

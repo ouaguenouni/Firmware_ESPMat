@@ -2,6 +2,12 @@
 
 Firmware de la radio à matrice HUB75 de 64 × 32 pixels, avec un ESP32 classique de 4 Mio. Les mises à jour passent par le Wi-Fi de la maison et les [versions stables de ce dépôt](https://github.com/ouaguenouni/Firmware_ESPMat/releases).
 
+## Mettre la télécommande sur l’écran d’accueil de l’iPhone
+
+Sur le Wi-Fi de la boîte, ouvre sa télécommande dans Safari. Touche **Partager → Sur l’écran d’accueil**. Si Safari propose **Ouvrir comme app web**, active-le, puis touche **Ajouter**. L’icône **Radio Acacias** ouvre les cadrans.
+
+À partir de la v1.5.2, **⚙ Réglages → Télécommande sur iPhone → Télécharger l’icône de cette boîte** fournit aussi un fichier `.mobileconfig`. Ouvre-le depuis Safari, autorise le téléchargement et touche **Réglages → Profil téléchargé → Installer** sur l’iPhone. Ce profil contient un seul raccourci supprimable vers le nom local de la boîte, qui reste valable quand son adresse IP change. [Guide Apple pour l’écran d’accueil](https://support.apple.com/fr-fr/guide/iphone/iphea86e5236/ios) · [Installer un profil sur l’iPhone](https://support.apple.com/fr-fr/102400)
+
 ## Mettre la radio à jour
 
 1. Sur ton téléphone ou ton ordinateur connecté au même Wi-Fi, ouvre le panneau habituel de la matrice.
