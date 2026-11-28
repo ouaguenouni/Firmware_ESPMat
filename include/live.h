@@ -20,3 +20,5 @@ void liveNextMode();
 bool liveConfigure(const LiveRequest& request,String& error);
 void liveFillStatus(JsonObject doc);
 bool liveNetworkBusy();
+const uint8_t* liveRetroFrame();
+void liveRadioStatus(JsonObject);

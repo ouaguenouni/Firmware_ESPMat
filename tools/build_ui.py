@@ -50,7 +50,7 @@ def embed_module(name):
     lines = [line for line in (root / name).read_text().splitlines() if not line.startswith('import ')]
     return '\n'.join(lines).replace('export function ', 'function ').replace('export const ', 'const ')
 
-renderers = '\n'.join(embed_module(name) for name in ('web/display.mjs', 'web/gift.mjs', 'web/night-bus.mjs'))
+renderers = '\n'.join(embed_module(name) for name in ('web/display.mjs', 'web/gift.mjs', 'web/night-bus.mjs', 'web/retro.mjs'))
 info = embed_module('web/display-data.mjs') + '\n' + renderers
 modules = '\n'.join((root / name).read_text() for name in ('web/weather.js', 'web/clock.js', 'web/youtube.js', 'web/gift.js'))
 html = (root / 'web/interface.html').read_text().replace('/*__CODEC__*/', codec)
@@ -87,7 +87,7 @@ def gzip_literal(name, text):
     'static const char MUSIC_UI[] PROGMEM = R"MUSIC_UI(' + music + ')MUSIC_UI";\n'
     + gzip_literal('WEB_UI_GZIP', html) + gzip_literal('MUSIC_UI_GZIP', music))
 preview = html
-for name in ('dernier11.bin','street-designs.bin'):
+for name in ('dernier11.bin','street-designs.bin','retro-radio.bin'):
     artwork = base64.b64encode((root / 'media' / name).read_bytes()).decode('ascii')
     preview = preview.replace('/art/'+name,'data:application/octet-stream;base64,'+artwork)
 (root / 'web/preview.html').write_text(preview)

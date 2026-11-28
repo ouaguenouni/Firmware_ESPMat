@@ -1,6 +1,6 @@
 import {DISPLAY_DATA} from './display-data.mjs';
 export const PALETTES = Object.keys(DISPLAY_DATA.palettes);
-export const LAYOUTS = {clock: ['large', 'date', 'night_bus'], weather: ['icon', 'detail'], youtube: ['rotate', 'subscribers']};
+export const LAYOUTS = {clock: ['large', 'date', 'night_bus', 'motel', 'orbite'], weather: ['icon', 'detail'], youtube: ['rotate', 'subscribers']};
 export function pixelLabel(input) {
   return String(input).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^\x00-\x7f]/gu,'?');
 }
@@ -52,6 +52,10 @@ export function renderDisplay(c, m, street) {
   rect(0,0,64,32,bg);
   if(m.mode==='clock'){
     const time=m.hour<0?'--:--':`${String(m.hour).padStart(2,'0')}:${String(m.minute).padStart(2,'0')}`;
+    if(m.layout===3||m.layout===4){
+      if(street)street.draw(c,m,time,text,pixelWidth);else centre(time,12,1,fg);
+      return;
+    }
     if(m.layout===2){
       const stop=m.stop||{};
       if(street)street.draw(c,stop,m.tick,m.motion);

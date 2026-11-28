@@ -11,6 +11,16 @@ Firmware de la radio à matrice HUB75 de 64 × 32 pixels, avec un ESP32 classiqu
 
 Tu peux aussi ajouter `/firmware` à l’adresse de la matrice. Les réglages Wi-Fi, les préférences et la rotation de l’écran sont conservés.
 
+## Cadrans rétro et lecture Spotify
+
+Sur le même Wi-Fi, ouvre **Cadrans rétro** dans le panneau de la matrice, ou ajoute `/radio` à son adresse. Choisis **Motel Azur** ou **Orbite 61** pour afficher l’heure de Paris et les décomptes de la C1 à Glaïeuls et du 11 à Acacias. Deux tirets de chaque côté du séparateur indiquent une attente inconnue.
+
+Dans **Microsillon · Spotify**, saisis le **Client ID public** de ton application Spotify. Le même navigateur peut reprendre celui du contrôleur Musique si tu utilises la même adresse pour la matrice. Dans les réglages de l’application Spotify, active **Web API** et autorise exactement le retour `http://127.0.0.1:43819/callback`. Le compte propriétaire d’une application en mode développement doit être Premium. [Réglages Spotify](https://developer.spotify.com/dashboard) · [Mode développement](https://developer.spotify.com/documentation/web-api/concepts/quota-modes)
+
+Choisis **Associer mon compte Spotify**, accepte la lecture du morceau en cours chez Spotify, puis colle l’adresse de retour complète dans le panneau. Si tu fais l’association depuis un ordinateur, le petit serveur local `python3 tools/spotify_remote.py` peut transmettre ce retour automatiquement. L’étape manuelle fonctionne aussi depuis le téléphone, même si l’onglet de retour affiche une erreur de connexion.
+
+Une fois associé, l’ESP32 consulte Spotify lui-même, environ toutes les huit secondes lorsque le Wi-Fi est disponible. Pendant un morceau de ton compte, **Microsillon** affiche le titre, l’artiste et la progression. La pause ou l’arrêt ramène le cadran précédent. Le son continue sur le lecteur Spotify choisi. Une panne du service fait revenir les bus après au plus trente secondes de données périmées. **Dissocier mon compte** efface l’autorisation mémorisée sur cette radio. [Lecture en cours](https://developer.spotify.com/documentation/web-api/reference/get-the-users-currently-playing-track)
+
 ## Installer le mode Wi-Fi une première fois
 
 Cette opération concerne une matrice déjà programmée avec l’ancien firmware ESPMat et connectée au Wi-Fi de la maison. Son ancienne table de partitions possède un seul emplacement pour le programme. Le programme d’installation sauvegarde les 4 Mio sur ton ordinateur puis crée un emplacement pour la radio et un autre pour la maintenance. La matrice télécharge ensuite la version stable depuis GitHub.

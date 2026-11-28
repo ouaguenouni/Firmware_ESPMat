@@ -6,8 +6,8 @@ constexpr char parisTimezone[] = "CET-1CEST,M3.5.0/2,M10.5.0/3";
 static const char* const palettes[] = {"classic", "amber", "neon", "ocean", "mint", "sunset"};
 static const char* const motions[] = {"off", "subtle", "full"};
 static const char* const modes[] = {"off", "clock", "weather", "youtube"};
-static const char* const layouts[3][3] = {{"large", "date", "night_bus"}, {"icon", "detail"}, {"rotate", "subscribers"}};
-inline int layoutCount(int target) { return target==0 ? 3 : 2; }
+static const char* const layouts[3][5] = {{"large", "date", "night_bus", "motel", "orbite"}, {"icon", "detail"}, {"rotate", "subscribers"}};
+inline int layoutCount(int target) { return target==0 ? 5 : 2; }
 struct Appearance { int8_t palette = -1; uint8_t layout = 0, motion = 1; };
 inline int find(const char* value, const char* const* values, int size) {
   for (int i = 0; i < size; ++i) if (!strcmp(value, values[i])) return i;

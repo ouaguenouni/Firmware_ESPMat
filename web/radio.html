@@ -1,0 +1,77 @@
+<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer"><title>Les cadrans · Radio Acacias</title>
+<style>
+:root{font:16px/1.5 "DM Sans",system-ui,sans-serif;color:#332a20;background:#f5eedf}
+body{max-width:44rem;margin:auto;padding:1.3rem}header,nav,.actions{display:flex;align-items:center;justify-content:space-between;gap:.6rem;flex-wrap:wrap}header{border-bottom:1px solid #c7b8a2;padding-bottom:.7rem}
+h1,h2{font-family:Baskerville,Georgia,serif;line-height:1.1;font-weight:500}h1{font-size:2.7rem;margin:1.4rem 0 .85rem}h2{font-size:1.6rem;margin:1.2rem 0 .45rem}p{margin:.55rem 0}a{color:#874322}canvas{display:block;background:#241d18;width:100%;height:auto;image-rendering:pixelated}
+form,section{padding:.75rem 0}label{display:block;font-weight:600;margin:.5rem 0 .2rem}input,button{font:inherit;box-sizing:border-box;border:1px solid #887562;border-radius:.35rem;padding:.45rem .7rem}input{width:100%;background:#fffaf0}button{cursor:pointer;background:#f9efdf;color:#392f24}button[aria-pressed=true],button.primary{color:#fff8e9;background:#77422d}
+.actions{justify-content:flex-start;margin:.55rem 0}details{margin:.8rem 0}code{overflow-wrap:anywhere}#error{color:#8b291d}[hidden]{display:none!important}
+</style>
+<header><b>Radio Acacias</b><nav><a href="/music">Musique</a><a href="/panel">Panneau</a></nav></header>
+<main><h1>Les cadrans</h1>
+<canvas id="screen" width="64" height="32" aria-label="Aperçu de la matrice" hidden></canvas>
+<h2>En attendant le bus</h2><p>L’heure de Paris et les attentes des lignes C1 et 11.</p>
+<div class="actions"><button id="motel" aria-pressed="false">Motel Azur</button><button id="orbite" aria-pressed="false">Orbite 61</button></div>
+<section><h2>Microsillon · Spotify</h2><p>Quand tu écoutes un morceau sur ton téléphone, le disque affiche le titre et l’artiste. À la pause, les bus reviennent. Tu peux fermer cette page.</p>
+<p id="status" role="status">Connexion à la radio…</p><a id="track" target="_blank" rel="noreferrer" hidden>Ouvrir le morceau sur Spotify</a>
+<form id="pair"><label for="client">Client ID public Spotify</label><input id="client" required pattern="[0-9a-fA-F]{32}" maxlength="32" autocomplete="off" spellcheck="false">
+<details><summary>Où trouver cet identifiant ?</summary><p>Ouvre ton application dans le <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noreferrer">tableau de bord Spotify</a>. Dans ses réglages, ajoute exactement <code>http://127.0.0.1:43819/callback</code> aux adresses de retour, active Web API et copie le Client ID. Une application en mode développement demande un compte propriétaire Premium.</p></details>
+<button class="primary">Associer mon compte Spotify</button></form>
+<form id="finish" hidden><label for="returned">Adresse de retour de Spotify</label><p>Après avoir accepté chez Spotify, copie l’adresse complète de l’onglet de retour ici, même si cet onglet indique que la connexion a échoué.</p><input id="returned" type="url" required autocomplete="off" spellcheck="false" placeholder="http://127.0.0.1:43819/callback?…"><div class="actions"><button>Terminer l’association</button></div></form>
+<p><button id="forget" hidden>Dissocier mon compte</button></p></section><p id="error" role="alert"></p></main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),callback='http://127.0.0.1:43819/callback';
+const canvas=$('screen'),ctx=canvas.getContext('2d');let popup,state='',timer;
+const report=e=>{$('error').textContent=e.message;};
+async function request(path,fields){
+  const res=await fetch(path,{method:fields?'POST':'GET',headers:fields?{'X-Matrix-Control':'1'}:{},body:fields?new URLSearchParams(fields):undefined,cache:'no-store'});
+  const data=await res.json();if(!res.ok)throw Error(data.error||'La matrice ne répond pas.');return data;
+}
+function render(bytes){
+  if(bytes.length!==1072)throw Error('Aperçu incomplet.');
+  const pic=ctx.createImageData(64,32);
+  for(let i=0;i<2048;i++){
+    const b=bytes[48+(i>>1)],offset=3*(i%2?b&15:b>>4);
+    for(let k=0;k<3;k++)pic.data[i*4+k]=bytes[offset+k];pic.data[i*4+3]=255;
+  }ctx.putImageData(pic,0,0);
+}
+async function refresh(){
+  const s=await request('/api/radio'),sp=s.spotify;
+  for(const id of ['motel','orbite'])$(id).setAttribute('aria-pressed',String(s.layout===id));
+  $('status').textContent=sp.playing?sp.title+' · '+sp.artist:sp.message;
+  $('pair').hidden=sp.linked;$('forget').hidden=!sp.linked;
+  $('track').hidden=!sp.playing||!/^[a-zA-Z0-9]{22}$/.test(sp.track||'');
+  if(!$('track').hidden)$('track').href='https://open.spotify.com/track/'+sp.track;
+  canvas.hidden=!s.visible;
+  if(s.visible && ctx){const r=await fetch('/api/radio/frame',{cache:'no-store'});if(r.status===204)canvas.hidden=true;else if(r.ok)render(new Uint8Array(await r.arrayBuffer()));}
+}
+async function watch(){clearTimeout(timer);if(document.hidden)return;try{await refresh();}catch(e){$('status').textContent='Matrice hors ligne.';canvas.hidden=true;}finally{timer=setTimeout(watch,2500);}}
+for(const id of ['motel','orbite'])$(id).onclick=async()=>{try{await request('/api/live',{mode:'clock',target:'clock',layout:id});await refresh();}catch(e){report(e);}};
+try{$('client').value=localStorage.getItem('matrix.spotify.client')||'';}catch{}
+try{state=sessionStorage.getItem('radio.spotify.state')||'';}catch{}$('finish').hidden=!state;
+$('pair').onsubmit=async e=>{
+  e.preventDefault();$('error').textContent='';popup=window.open('about:blank','_blank');
+  if(!popup){report(Error('Autorise la fenêtre Spotify pour poursuivre.'));return;}
+  try{const id=$('client').value.trim();const r=await request('/api/radio/spotify',{action:'authorize',client:id});const url=new URL(r.url);
+    if(url.origin!=='https://accounts.spotify.com')throw Error('Adresse Spotify invalide.');
+    state=url.searchParams.get('state');try{sessionStorage.setItem('radio.spotify.state',state);localStorage.setItem('matrix.spotify.client',id);}catch{}
+    $('finish').hidden=false;popup.location.replace(url.href);
+  }catch(err){popup.close();report(err);}
+};
+async function finish(value){
+  const u=new URL(value);if(u.origin+u.pathname!==callback||u.username||u.password||u.hash||!state||u.searchParams.get('state')!==state)throw Error('Cette adresse ne correspond pas à ton association.');
+  if(!u.searchParams.has('code'))throw Error('Association annulée chez Spotify.');
+  await request('/api/radio/spotify',{action:'complete',state,code:u.searchParams.get('code')});
+  state='';try{sessionStorage.removeItem('radio.spotify.state');}catch{}$('returned').value='';$('finish').hidden=true;
+  if(popup&&!popup.closed)popup.close();$('error').textContent='';await refresh();
+}
+$('finish').onsubmit=e=>{e.preventDefault();finish($('returned').value).catch(report);};
+window.addEventListener('message',e=>{
+  if(!state||!popup||e.source!==popup||e.origin!==new URL(callback).origin)return;
+  if(e.data?.type==='matrix-spotify-ready')popup.postMessage({type:'matrix-spotify-request',state},e.origin);
+  if(e.data?.type==='matrix-spotify-callback')finish(e.data.url).catch(report);
+});
+$('forget').onclick=async()=>{try{await request('/api/radio/spotify',{action:'forget'});await refresh();}catch(e){report(e);}};
+document.addEventListener('visibilitychange',watch);watch();
+</script></html>

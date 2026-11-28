@@ -2,6 +2,19 @@ function renderClock(){renderLivePreview();}
 $('clockPlay').onclick=()=>liveAction({mode:deviceLive==='clock'?'off':'clock'},'Display mode updated.');
 
 let nightBusPreview, nightBusLoading=false, nightBusRetryAt=0;
+let retroPreview,retroLoading=false,retroRetryAt=0;
+function getRetroPreview(){
+  if(retroPreview||retroLoading||performance.now()<retroRetryAt)return retroPreview;
+  retroLoading=true;
+  withDeviceRequest(async()=>{
+    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8000);
+    try{
+      const r=await fetch('/art/retro-radio.bin',{signal:controller.signal,cache:'no-store'});
+      if(!r.ok)throw Error('Artwork unavailable.');
+      retroPreview=retroScene(new Uint8Array(await r.arrayBuffer()));
+    }finally{clearTimeout(timer);}
+  }).catch(()=>{retroRetryAt=performance.now()+5000;}).finally(()=>{retroLoading=false;});
+}
 function getNightBusPreview(){
   if(nightBusPreview || nightBusLoading || performance.now()<nightBusRetryAt)return nightBusPreview;
   nightBusLoading=true;

@@ -3,6 +3,8 @@
 #include "LiveData.h"
 #include "LiveState.h"
 #include "Display.h"
+#include "RetroDisplay.h"
+#include "SpotifyDisplay.h"
 #include "StreetSimulation.h"
 #include <esp_timer.h>
 #include "gift.h"
@@ -24,7 +26,10 @@ static Appearance appearance[3];
 static bool hold=false, wasOnline=false, workerBusy=false;
 static uint32_t drawnAt=0, modeAt=0;
 static int clockArtFrame=-1;
-enum { CityWeather, YoutubeStats, StopBus, CorolBus, StopWeather, ServiceCount };
+extern const uint8_t radioArt[] asm("_binary_media_retro_radio_bin_start");
+static Retro::Frame radioFrame;
+static bool radioVisible=false;
+enum { CityWeather, YoutubeStats, StopBus, CorolBus, StopWeather, SpotifyPlayer, ServiceCount };
 static LiveState::Service services[ServiceCount];
 static Acacias::Report busReports[2];
 static time_t morningBus[2]={};
@@ -107,8 +112,9 @@ static void networkWorker(void*) {
     Job job = pendingJob;
     Result r;r.service=job.service;r.generation=job.generation;
     const bool busJob=job.service==StopBus || job.service==CorolBus;
-    DynamicJsonDocument doc(busJob ? 0 : job.service==StopWeather ? 2048 : 16384);
-    if(job.service==0) {
+    DynamicJsonDocument doc(busJob || job.service==SpotifyPlayer ? 0 : job.service==StopWeather ? 2048 : 16384);
+    if(job.service==SpotifyPlayer){SpotifyDisplay::fetch();}
+    else if(job.service==0) {
       r.place=job.place;r.hasPlace=job.hasPlace;
       if(job.locate || job.city[0] || !job.hasPlace) {
         const bool ip=!job.city[0];
@@ -169,7 +175,7 @@ void liveBegin(Preferences& settings,MatrixPanel_I2S_DMA* panel) {
   // Apply local time to a retained RTC even before Wi-Fi comes back.
   setenv("TZ",LiveState::parisTimezone,1);
   tzset();
-  store=&settings;matrix=panel;giftBegin(settings);
+  store=&settings;matrix=panel;giftBegin(settings);SpotifyDisplay::begin(settings);
   streetDesign=settings.getUChar("streetDesign",0);
   if(streetDesign>Acacias::lastDesign)streetDesign=0;
   for(int i=0;i<2;++i)morningBus[i]=settings.getUInt(openingKey[i],0);
@@ -265,7 +271,7 @@ void liveFillStatus(JsonObject doc) {
     snprintf(local,sizeof(local),"%02d:%02d:%02d",clockTime.tm_hour,clockTime.tm_min,clockTime.tm_sec);
     doc["clockLocal"]=local;
   }
-  if(appearance[0].layout==NightBus::clockLayout) {
+  if(Retro::busLayout(appearance[0].layout)) {
     const auto view=stopView(now);
     auto stop=doc.createNestedObject("acacias");
     stop["design"]=streetDesign;
@@ -303,7 +309,8 @@ static void processNetwork(uint32_t now,bool online) {
   Result r;
   if(results && xQueueReceive(results,&r,0)==pdTRUE) {
     workerBusy=false;auto& s=services[r.service];
-    if(s.finish(r.generation,r.ok,now,r.error)) {
+    if(r.service==SpotifyPlayer){SpotifyDisplay::finish(now);}
+    else if(s.finish(r.generation,r.ok,now,r.error)) {
       if(r.service==0 && r.hasPlace){place=r.place;hasPlace=true;cityQuery="";locatePending=false;
         store->putFloat("lat",place.lat);store->putFloat("lon",place.lon);store->putString("city",place.name);}
       if(r.ok) {
@@ -326,12 +333,19 @@ static void processNetwork(uint32_t now,bool online) {
     }
   }
   if(!online || workerBusy || !results || speakerUsesRadio())return;
-  const uint8_t priority[]={StopBus,CorolBus,StopWeather,CityWeather,YoutubeStats};
+  const uint8_t priority[]={StopBus,CorolBus,SpotifyPlayer,StopWeather,CityWeather,YoutubeStats};
   for(auto i:priority) {
+    if(i==SpotifyPlayer){
+      if(time(nullptr)<1600000000 || !SpotifyDisplay::prepare(now))continue;
+      pendingJob={};pendingJob.service=i;
+      workerBusy=xTaskCreate(networkWorker,"matrix-spotify",12288,nullptr,1,nullptr)==pdPASS;
+      if(!workerBusy)SpotifyDisplay::noWorker(now);
+      break;
+    }
     uint32_t interval=600000;
     const bool busJob=i==StopBus || i==CorolBus;
     if(busJob || i==StopWeather) {
-      if(hold || mode==0 || appearance[0].layout!=NightBus::clockLayout)continue;
+      if(hold || mode==0 || !Retro::busLayout(appearance[0].layout))continue;
       if(time(nullptr)<1600000000)continue;
       if(busJob) {
         if(!services[i].due(now,25000))continue;
@@ -354,6 +368,11 @@ static void processNetwork(uint32_t now,bool online) {
 struct PanelCanvas {
   void rect(int x,int y,int w,int h,uint32_t rgb){matrix->fillRect(x,y,w,h,matrix->color565(rgb>>16,(rgb>>8)&255,rgb&255));}
 };
+const uint8_t* liveRetroFrame(){return radioVisible?radioFrame.data:nullptr;}
+void liveRadioStatus(JsonObject out){
+  out["layout"]=LiveState::layouts[0][appearance[0].layout];out["visible"]=radioVisible;
+  SpotifyDisplay::status(out.createNestedObject("spotify"),millis());
+}
 void liveSetBrightness(uint8_t value){requestedBrightness=value;}
 void liveSurprise(){simulation.stop();hold=false;if(mode==0)mode=1;giftSurprise(millis());}
 void liveNightBus(){
@@ -393,11 +412,26 @@ void liveTick(bool diagnostic) {
   giftTick(now,known?&t:nullptr,!hold&&mode!=0);
   const uint8_t adjusted=diagnostic?requestedBrightness:giftBrightness(requestedBrightness,now,known?&t:nullptr);
   if(matrix&&adjusted!=appliedBrightness){matrix->setBrightness8(adjusted);appliedBrightness=adjusted;}
-  if(!matrix || diagnostic || hold || mode==0){clockArtFrame=-1;return;}
+  if(!matrix || diagnostic || hold || mode==0){clockArtFrame=-1;radioVisible=false;return;}
   if(uint32_t(now-drawnAt)<50)return;
   drawnAt=now;
-  if(giftRender(matrix,globalPalette,now)){clockArtFrame=-1;return;}
+  if(giftRender(matrix,globalPalette,now)){clockArtFrame=-1;radioVisible=false;return;}
   int showing=giftMode(now,youtubeKey.length());if(!showing)showing=mode;
+  const bool song=online && SpotifyDisplay::playing(now);
+  if(song || (showing==1 && Retro::layout(appearance[0].layout))){
+    static uint32_t lastRadioAt=0;
+    if(radioVisible && uint32_t(now-lastRadioAt)<125)return;
+    lastRadioAt=now;clockArtFrame=-1;const bool motion=appearance[0].motion!=0;
+    if(song)radioFrame.song(radioArt,now,motion,SpotifyDisplay::title(),SpotifyDisplay::artist(),
+      SpotifyDisplay::trackAge(now),SpotifyDisplay::position(now),SpotifyDisplay::duration());
+    else{
+      char clock[8]="--:--";if(known)snprintf(clock,sizeof(clock),"%02d:%02d",t.tm_hour,t.tm_min);
+      const auto stop=stopView(now);
+      radioFrame.buses(radioArt,appearance[0].layout==Retro::orbitLayout,now,motion,clock,stop.corol.seconds,stop.line11.seconds);
+    }
+    PanelCanvas c;radioFrame.draw(c);matrix->flipDMABuffer();radioVisible=true;return;
+  }
+  radioVisible=false;
   static uint32_t streetDrawnAt=0;
   if(showing==1 && appearance[0].layout==NightBus::clockLayout) {
     if(clockArtFrame>=0 && uint32_t(now-streetDrawnAt)<125)return;

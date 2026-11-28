@@ -20,6 +20,8 @@ c++ -std=c++11 -Wall -Wextra -Werror -Iinclude tests/gift_display_dump.cpp -o "$
 MATRIX_GIFT_DUMP="$workdir/gift-dump" node tests/gift_display_test.mjs
 c++ -std=c++11 -Wall -Wextra -Werror -Iinclude tests/night_bus_dump.cpp -o "$workdir/night-bus"
 node tests/night_bus_test.mjs "$workdir/night-bus"
+c++ -std=c++11 -Wall -Wextra -Werror -Iinclude -I.pio/libdeps/esp32dev/ArduinoJson/src tests/retro_radio_test.cpp -o "$workdir/retro-radio"
+node tests/retro_preview_test.mjs "$workdir/retro-radio"
 
 node tests/wifi_form_test.cjs
 c++ -std=c++11 -Wall -Wextra -Werror -Iinclude tests/music_test.cpp -o "$workdir/music"

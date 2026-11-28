@@ -24,6 +24,10 @@
 #include "ControllerCheck.h"
 #include "FirmwareUpdate.h"
 #include "FirmwareVersion.h"
+#include "SpotifyDisplay.h"
+extern const char radioPage[] asm("_binary_web_radio_html_start");
+extern const uint8_t retroArtStart[] asm("_binary_media_retro_radio_bin_start");
+extern const uint8_t retroArtEnd[] asm("_binary_media_retro_radio_bin_end");
 
 static_assert(PIXEL_COLOR_DEPTH_BITS == 6,
               "Compile the HUB75 library with the same six-bit depth as the DMA buffer.");
@@ -860,6 +864,36 @@ void setup() {
   const auto panelTools = []() { sendPage(WEB_UI); };
   server.on("/", HTTP_GET, []() { sendPage(wifiSetupVisible() ? WEB_UI : MUSIC_UI); });
   server.on("/music", HTTP_GET, []() { sendPage(MUSIC_UI); });
+  server.on("/radio", HTTP_GET, [](){
+    server.sendHeader("Referrer-Policy","no-referrer");server.sendHeader("X-Frame-Options","DENY");
+    server.send_P(200,"text/html; charset=utf-8",radioPage);
+  });
+  server.on("/api/radio", HTTP_GET, [](){
+    StaticJsonDocument<1536> doc;liveRadioStatus(doc.to<JsonObject>());
+    String body;serializeJson(doc,body);sendJSON(200,body);
+  });
+  server.on("/api/radio/frame", HTTP_GET, [](){
+    const uint8_t* frame=liveRetroFrame();server.sendHeader("Cache-Control","no-store");
+    if(!frame){server.send(204,"text/plain","");return;}
+    server.setContentLength(1072);server.send(200,"application/octet-stream","");
+    server.sendContent(reinterpret_cast<const char*>(frame),1072);
+  });
+  server.on("/api/radio/spotify", HTTP_POST, [](){
+    if(!requireControlRequest())return;
+    const String action=server.arg("action");
+    if(action=="forget"){
+      if(!SpotifyDisplay::forget()){sendJSON(500,"{\"error\":\"Dissociation impossible.\"}");return;}
+    }else if(!WiFi.isConnected()){sendJSON(409,"{\"error\":\"Connecte la matrice au Wi-Fi de la maison.\"}");return;}
+    else if(action=="authorize"){
+      const String url=SpotifyDisplay::authorize(server.arg("client"));
+      if(url.isEmpty()){sendJSON(400,"{\"error\":\"Vérifie les 32 caractères du Client ID public.\"}");return;}
+      sendJSON(200,"{\"url\":"+jsonString(url)+"}");return;
+    }else if(action=="complete"){
+      if(!SpotifyDisplay::complete(server.arg("state"),server.arg("code"))){
+        sendJSON(400,"{\"error\":\"Retour invalide ou expiré. Recommence l’association.\"}");return;}
+    }else{sendJSON(400,"{\"error\":\"Action inconnue.\"}");return;}
+    sendJSON(200,"{\"ok\":true}");
+  });
   server.on("/panel", HTTP_GET, panelTools);
   server.on("/setup", HTTP_GET, panelTools);
   server.on("/inge", HTTP_GET, panelTools);
@@ -870,6 +904,9 @@ void setup() {
   server.on("/art/street-designs.bin", HTTP_GET, [](){
     sendPanelAsset(reinterpret_cast<const char*>(NightBus::designs),NightBus::designsEnd-NightBus::designs,
                    "application/octet-stream","street-designs");
+  });
+  server.on("/art/retro-radio.bin",HTTP_GET,[](){
+    sendPanelAsset(reinterpret_cast<const char*>(retroArtStart),retroArtEnd-retroArtStart,"application/octet-stream","retro-radio");
   });
   registerSpeakerRoutes(server, settings);
   server.on("/api/status", HTTP_GET, statusRoute);

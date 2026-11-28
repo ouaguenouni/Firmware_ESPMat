@@ -77,7 +77,8 @@ function renderLivePreview(mode=tab, layoutOverride) {
     temperature:liveReport.temp??0,kind:liveReport.kind||'cloud',city:liveReport.place||'',title:liveReport.channel||'',
     subs:liveReport.subs??'--',views:liveReport.views??'--',videos:liveReport.videos??'--'};
   if(liveReport.clockSynced===false)m.hour=-1;
-  if(mode==='clock' && layout==='night_bus') {
+  const retro=mode==='clock' && (layout==='motel'||layout==='orbite');
+  if(mode==='clock' && (layout==='night_bus'||retro)) {
     const stop=liveReport.acacias||{};
     const elapsed=Math.floor((performance.now()-reportAt)/1000);
     if(liveReport.clockSynced && liveReport.clockLocal) {
@@ -91,7 +92,7 @@ function renderLivePreview(mode=tab, layoutOverride) {
       const sec=m.stop.clockSeconds;m.hour=Math.floor(sec/3600);m.minute=Math.floor(sec/60)%60;m.second=sec%60;
     }
   }
-  renderDisplay(ctx,m,mode==='clock' && layout==='night_bus'?getNightBusPreview():null);
+  renderDisplay(ctx,m,retro?getRetroPreview():mode==='clock' && layout==='night_bus'?getNightBusPreview():null);
 }
 function renderWeather(){renderLivePreview();}
 async function liveAction(fields,success) {
