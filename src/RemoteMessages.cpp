@@ -10,7 +10,8 @@ extern "C" esp_err_t esp_crt_bundle_attach(void*);
 namespace RemoteMessages {
 namespace {
 using namespace MessagePairing;
-constexpr unsigned pollMs=16000;
+constexpr unsigned pollMs=6000;
+constexpr unsigned workerRetryMs=16000;
 Preferences* prefs;
 WebServer* http;
 Registry active{};
@@ -181,7 +182,7 @@ bool prepare(uint32_t now){
   }
   result={};return true;
 }
-void noWorker(uint32_t now){scheduled=true;nextPoll=now+pollMs;}
+void noWorker(uint32_t now){scheduled=true;nextPoll=now+workerRetryMs;}
 void fetch(){
   String url="https://ntfy.sh/";
   for(unsigned i=0;i<capacity;i++)if(job.used[i]){

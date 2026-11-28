@@ -45,7 +45,7 @@ La clé privée reste dans le navigateur. Effacer ses données, changer de navig
 
 Sur le réseau local, **Tout désassocier → Confirmer la désassociation** retire tous les émetteurs après saisie du code affiché sur la matrice. Le compteur revient à zéro. Sur un ancien appareil, **Oublier l’association dans ce navigateur** ou la commande `matrice oublier` efface aussi le lien mémorisé localement.
 
-La matrice relève ensemble les boîtes chiffrées des appareils associés environ toutes les 16 secondes lorsqu’elle est connectée à Internet. Elle affiche le message le plus récent pendant 5 à 120 secondes, puis reprend son cadran. Les messages expirent après deux minutes. Le mode haut-parleur Bluetooth suspend la relève. La confirmation d’envoi indique que le relais a reçu le message.
+Depuis la v1.3.1, la matrice attend **6 secondes** entre deux relèves réussies. Une requête déjà en cours, par exemple pour les bus, peut prolonger l’attente. La matrice vérifie tous les appareils associés en une seule requête. Elle affiche le message le plus récent pendant la durée choisie (5 à 120 secondes), puis reprend son cadran. Les messages expirent après deux minutes. Le mode haut-parleur Bluetooth suspend la relève. La confirmation d’envoi indique que le relais a reçu le message.
 
 La page est hébergée sur GitHub Pages. Pour publier une nouvelle version de `docs/` déjà enregistrée dans Git, lance `git subtree push --prefix=docs origin gh-pages`.
 
