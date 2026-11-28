@@ -95,7 +95,7 @@ public:
     } else if(!strcmp(name,"SNOW")) {for(int r=0;r<3;++r)rect(x+3+r*5,y+12+(p+r)%4,2,2,accent);}
   }
   void departureRow(const Acacias::Departure& bus,int y,uint32_t ink) {
-    char value[8]="--";
+    char value[12]="--";
     if(bus.seconds>=0)snprintf(value,sizeof(value),"%u",(unsigned(bus.seconds)+59)/60);
     text(value,39+(15-width(value))/2,y,1,ink);
     if(bus.service==Acacias::Service::Timetable)rect(39,y+5,1,1,0xffbf68);

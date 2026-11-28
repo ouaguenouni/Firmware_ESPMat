@@ -284,7 +284,7 @@ public:
 
   // Reutiliser le meme parseur sans gros objet temporaire sur la pile de l'ESP32.
   void reset() {
-    memset(rows, 0, sizeof(rows));
+    for (auto& row : rows) row = Row{};
     count = 0;
     row_[0] = tag_[0] = 0;
     rowSize_ = tagSize_ = bytes_ = largestRow_ = 0;

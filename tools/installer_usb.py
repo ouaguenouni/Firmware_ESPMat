@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Première installation sur une radio ESPMat classique de 4 Mio déjà configurée."""
 import argparse
+from datetime import datetime
 import hashlib
 import json
 import os
@@ -66,17 +67,20 @@ def main():
     def run(*arguments, reset=False):
         subprocess.run(cmd + ['--after', 'hard_reset' if reset else 'no_reset', *map(str, arguments)], check=True)
 
-    identify = subprocess.check_output(cmd + ['--after', 'hard_reset', 'flash_id'], text=True)
+    # Keep the application stopped from backup through verification. Booting the
+    # old radio in between can legitimately change its Wi-Fi records in NVS.
+    identify = subprocess.check_output(cmd + ['--after', 'no_reset', 'flash_id'], text=True)
     if 'Detected flash size: 4MB' not in identify:
         raise ValueError("Le paquet demande un ESP32 classique équipé de 4 Mio de flash.")
     mac = next(line.split()[-1].replace(':', '') for line in identify.splitlines() if line.startswith('MAC:'))
-    backup = args.backup or Path.home() / 'ESPMat-sauvegardes' / f'{mac}-avant-wifi.bin'
+    stamp = datetime.now().strftime('%Y%m%d-%H%M%S-%f')
+    backup = args.backup or Path.home() / 'ESPMat-sauvegardes' / f'{mac}-{stamp}.bin'
     backup.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     if not backup.exists():
         with tempfile.NamedTemporaryFile(dir=backup.parent, prefix='.lecture-', delete=False) as handle:
             partial = Path(handle.name)
         try:
-            run('read_flash', '0', hex(FLASH_SIZE), partial, reset=True)
+            run('read_flash', '0', hex(FLASH_SIZE), partial)
             if partial.stat().st_size != FLASH_SIZE:
                 raise ValueError("Lecture de sauvegarde incomplète.")
             os.link(partial, backup)
@@ -87,7 +91,7 @@ def main():
     data = backup.read_bytes()
     if layout(data[0x8000:0x9000]) not in (OLD, NEW):
         raise ValueError("Cette disposition ne correspond pas à la radio. Aucune écriture effectuée.")
-    run('verify_flash', '0x0', backup, reset=True)
+    run('verify_flash', '0x0', backup)
     print(f'Sauvegarde vérifiée et conservée dans {backup}', flush=True)
     with tempfile.TemporaryDirectory() as folder:
         selector = Path(folder) / 'boot.bin'

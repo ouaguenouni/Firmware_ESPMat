@@ -31,12 +31,12 @@ Si la matrice n’a pas encore accès à Internet, ajoute `--radio-par-usb` pour
 
 ## Publier la prochaine version
 
-Dans ce dépôt, modifie le firmware puis le numéro `ESPMAT_VERSION` dans `include/FirmwareVersion.h`. Utilise le même numéro à trois composantes dans le tag. Pour publier par exemple la version **1.0.1**, après avoir validé les modifications dans Git, lance les commandes suivantes.
+Dans ce dépôt, modifie le firmware puis le numéro `ESPMAT_VERSION` dans `include/FirmwareVersion.h`. Utilise le même numéro à trois composantes dans le tag. Pour publier par exemple la version **1.0.2**, après avoir validé les modifications dans Git, lance les commandes suivantes.
 
 ```sh
 git push origin main
-git tag v1.0.1
-git push origin v1.0.1
+git tag v1.0.2
+git push origin v1.0.2
 ```
 
 Le workflow **Publier le firmware** compile la radio et le programme de maintenance, lance les tests et publie les trois fichiers ensemble dans une GitHub Release. Le panneau propose ensuite la nouvelle version. Chaque version publiée garde son propre tag et ses fichiers.
@@ -46,7 +46,7 @@ Pour vérifier une version en local, utilise la chaîne PlatformIO du projet.
 ```sh
 pio run -e esp32dev -e updater
 sh tools/test_live.sh
-python3 tools/package_release.py --tag v1.0.0
+python3 tools/package_release.py --tag v1.0.1
 python3 tests/update_release_test.py
 ```
 
