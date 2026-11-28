@@ -24,11 +24,12 @@ inline const char* kind(int code) {
   if ((code >= 71 && code <= 77) || code == 85 || code == 86) return "SNOW";
   return "STORM";
 }
-inline const Glyph& glyph(unsigned code) {
-  for (const auto& g : font) if (g.code == code) return g;
-  for (const auto& g : font) if (g.code == '?') return g;
-  return font[0];
+template<size_t N> inline const Glyph& glyph(unsigned code, const Glyph (&alphabet)[N]) {
+  for (const auto& g : alphabet) if (g.code == code) return g;
+  for (const auto& g : alphabet) if (g.code == '?') return g;
+  return alphabet[0];
 }
+inline const Glyph& glyph(unsigned code) { return glyph(code, font); }
 // Pixel labels use ASCII, transliterating common Latin accents from UTF-8.
 inline std::string label(const std::string& input) {
   std::string out;
@@ -53,10 +54,11 @@ inline std::string label(const std::string& input) {
   }
   return out;
 }
-inline int width(const std::string& text, int scale=1) {
-  int w=0; for (unsigned char c : text) w+=(glyph(c).width+1)*scale;
+template<size_t N> inline int width(const std::string& text, const Glyph (&alphabet)[N], int scale=1) {
+  int w=0; for (unsigned char c : text) w+=(glyph(c, alphabet).width+1)*scale;
   return text.empty()?0:w-scale;
 }
+inline int width(const std::string& text, int scale=1) { return width(text, font, scale); }
 template<class Canvas> class Painter {
   Canvas& c;
 public:

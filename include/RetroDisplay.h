@@ -36,16 +36,17 @@ struct Frame {
       if(state(eleven))apply(art+u32(slots+4*(3+state(eleven))));
     }
   }
-  void text(const std::string& s,int x,int y,unsigned ink,int left=0,int right=64){
+  template<size_t N>
+  void text(const Display::Glyph (&alphabet)[N],const std::string& s,int x,int y,unsigned ink,int left=0,int right=64){
     for(unsigned char ch:s){
-      const auto& g=Display::glyph(ch);
+      const auto& g=Display::glyph(ch,alphabet);
       if(x>=right)break;
       for(int col=0;col<g.width;++col)if(x+col>=left && x+col<right)
         for(int row=0;row<5;++row)if(g.rows[row]&(1<<(g.width-1-col)))pixel((y+row)*64+x+col,ink);
       x+=g.width+1;
     }
   }
-  void center(const char* value,int cx,int y,unsigned ink){text(value,cx-Display::width(value)/2,y,ink);}
+  void center(const char* value,int cx,int y,unsigned ink){text(Display::font,value,cx-Display::width(value)/2,y,ink);}
   void buses(const uint8_t* art,bool orbit,uint32_t tick,bool motion,const char* clock,int c1,int eleven){
     scenery(art,orbit?1:0,tick,motion,c1,eleven);
     char a[12],b[12];waitText(c1,a);waitText(eleven,b);
@@ -54,18 +55,19 @@ struct Frame {
     center(b,orbit?46:54,orbit?26:20,orbit?7:13);
   }
   void songLine(const std::string& s,int y,unsigned ink,uint32_t age){
-    const int w=Display::width(s),window=26;
-    if(w<=window){text(s,36,y,ink);return;}
+    constexpr int left=36,right=63;
+    const int travel=std::max(0,Display::width(s,Display::microsillonFont)-(right-left));
     // Pause on each end so both the beginning and end of long titles can be read.
-    const int travel=w-window;
-    const int offset=std::max(0,std::min(travel,int((age/150)%(travel+19))-9));
-    text(s,36-offset,y,ink,36,62);
+    const int offset=travel?std::max(0,std::min(travel,int((age/150)%(travel+19))-9)):0;
+    text(Display::microsillonFont,s,left-offset,y,ink,left,right);
   }
   void song(const uint8_t* art,uint32_t tick,bool motion,const std::string& title,const std::string& artist,
             uint32_t age,uint32_t position,uint32_t duration){
     scenery(art,2,tick,motion,-1,-1);
-    char elapsed[12];waitText(int(position/1000),elapsed);center(elapsed,19,13,1);
-    songLine(title,9,15,age);songLine(artist,19,10,age);
+    char elapsed[12];waitText(int(position/1000),elapsed);
+    songLine(title,6,15,age);
+    text(Display::microsillonFont,elapsed,36,12,13);
+    songLine(artist,21,10,age);
     const unsigned filled=duration?std::min<uint64_t>(24,uint64_t(position)*24/duration):0;
     for(unsigned x=0;x<filled;++x)pixel(28*64+37+x,6);
   }

@@ -5,6 +5,20 @@
 #include <iterator>
 #include <vector>
 using SpotifyPlayback::Kind;
+
+static int ink(const Retro::Frame& frame,int x,int y){
+  const auto pair=frame.data[48+(y*64+x)/2];
+  return x%2?pair&15:pair>>4;
+}
+static void changesWithin(const Retro::Frame& a,const Retro::Frame& b,int left,int top,int right,int bottom){
+  bool changed=false;
+  for(int y=0;y<32;++y)for(int x=0;x<64;++x)if(ink(a,x,y)!=ink(b,x,y)){
+    assert(x>=left && x<right && y>=top && y<bottom);
+    changed=true;
+  }
+  assert(changed);
+}
+
 int main(){
   StaticJsonDocument<768> doc;
   assert(SpotifyPlayback::classify(204,doc)==Kind::Idle);
@@ -39,10 +53,18 @@ int main(){
       frame.buses(bytes.data(),s,tick,true,"18:42",c1,eleven);
       fwrite(frame.data,1,sizeof(frame.data),stdout);
     }
-  frame.song(bytes.data(),2400,true,"BLUE TRAIN","JOHN COLTRANE",2000,42000,180000);
-  auto first=frame;
-  frame.song(bytes.data(),2400,true,"TAKE FIVE","DAVE BRUBECK",2000,42000,180000);
-  assert(memcmp(first.data,frame.data,sizeof(frame.data)));
-  auto pixel=[&](int x,int y){unsigned i=y*64+x;return i%2?frame.data[48+i/2]&15:frame.data[48+i/2]>>4;};
-  assert(pixel(37,28)==6 && pixel(60,28)!=6);
+  const auto song=[&](const char* title,const char* artist,unsigned position,unsigned tick=0,bool motion=true){
+    Retro::Frame result;
+    result.song(bytes.data(),tick,motion,title,artist,2000,position,180000);
+    return result;
+  };
+  const auto playing=song("BLUE TRAIN","JOHN COLTRANE",42000);
+  changesWithin(playing,song("TAKE FIVE","JOHN COLTRANE",42000),36,6,63,10);
+  changesWithin(playing,song("BLUE TRAIN","",42000),36,21,63,25);
+  // Both timestamps have the same progress-bar length. Only the timer may change.
+  changesWithin(playing,song("BLUE TRAIN","JOHN COLTRANE",43000),36,12,63,16);
+  assert(ink(playing,36,12)==13 && ink(playing,37,28)==6 && ink(playing,60,28)!=6);
+  changesWithin(playing,song("BLUE TRAIN","JOHN COLTRANE",42000,400),0,0,34,32);
+  const auto still=song("BLUE TRAIN","JOHN COLTRANE",42000,400,false);
+  assert(!memcmp(playing.data,still.data,sizeof(playing.data)));
 }
