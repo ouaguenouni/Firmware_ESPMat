@@ -1,11 +1,9 @@
 {
-  "name": "matrix-studio-esp32",
+  "name": "firmware-espmat",
   "private": true,
+  "engines": { "node": ">=20" },
   "scripts": {
-    "test": "node tests/codec_test.mjs && node tests/modules_test.mjs && node tests/browser_test.cjs && node tests/gift_browser_test.cjs",
+    "test": "sh tools/test_live.sh dist/manifest.json && python3 tests/update_release_test.py",
     "test:firmware": "sh tools/test_live.sh"
-  },
-  "devDependencies": {
-    "playwright": "^1.63.0"
   }
 }

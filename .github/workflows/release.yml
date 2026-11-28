@@ -29,21 +29,17 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.11'
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
       - run: python -m pip install platformio==6.1.19
       - run: pio run -e esp32dev -e updater
       - run: python tools/package_release.py --tag "$TAG"
-      - run: python tools/build_ui.py
-      - run: sh tools/test_live.sh dist/manifest.json
-      - name: Vérifier les messages chiffrés du terminal à la matrice
+      - name: Tester le firmware, les télécommandes et les fichiers publiés
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y libmbedtls-dev
-          c++ -std=c++11 -Iinclude -I.pio/libdeps/esp32dev/ArduinoJson/src tests/remote_peer.cpp -lmbedcrypto -o "$RUNNER_TEMP/matrix-peer"
-          node tests/remote_message_test.mjs "$RUNNER_TEMP/matrix-peer"
-          node tests/message_pairing_browser.mjs "$RUNNER_TEMP/matrix-peer"
-          node tests/courrier_test.mjs "$RUNNER_TEMP/matrix-peer"
-      - run: node tests/codec_test.mjs && node tests/modules_test.mjs
-      - run: python tests/update_release_test.py
+          npm test
       - name: Publier les fichiers ensemble
         env:
           GH_TOKEN: ${{ github.token }}

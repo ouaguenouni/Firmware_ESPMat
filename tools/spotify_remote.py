@@ -4,15 +4,15 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
 
 PORT = 43819
-PAGE = b'''<!doctype html><html lang="en"><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1"><title>Matrix Studio | Spotify</title>
+PAGE = '''<!doctype html><html lang="fr"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>Radio Acacias · Spotify</title>
 <style>body{font:18px system-ui;max-width:34em;margin:12vh auto;padding:1rem;line-height:1.5}button{font:inherit}</style>
-<h1>Return to Matrix Studio</h1><p id="status">If your Music tab still asks for the return address, copy it below and paste it there.</p>
-<button id="copy">Copy return address</button>
+<h1>Revenir à Radio Acacias</h1><p id="status">Si la télécommande demande l’adresse de retour, copie-la puis colle-la dans les réglages Spotify.</p>
+<button id="copy">Copier l’adresse de retour</button>
 <script>
 const url=location.href, state=new URL(url).searchParams.get('state');
 document.getElementById('copy').onclick=async()=>{try{await navigator.clipboard.writeText(url);
-document.getElementById('status').textContent='Copied. Paste it into the Music tab.';}catch{document.getElementById('status').textContent='Copy the address from the browser address bar.';}};
+document.getElementById('status').textContent='Adresse copiée. Colle-la dans les réglages Spotify.';}catch{document.getElementById('status').textContent='Copie l’adresse depuis la barre du navigateur.';}};
 if(window.opener && state){
 window.addEventListener('message',e=>{
  if(e.source!==window.opener || e.data?.type!=='matrix-spotify-request' || e.data.state!==state)return;
@@ -21,7 +21,7 @@ window.addEventListener('message',e=>{
 });
 window.opener.postMessage({type:'matrix-spotify-ready'},'*');
 }
-</script></html>'''
+</script></html>'''.encode('utf-8')
 
 
 class Callback(BaseHTTPRequestHandler):

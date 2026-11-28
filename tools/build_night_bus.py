@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Build Le dernier 11 from Kenney's CC0 Cube Pets GLBs. The ESP32 places the sprites from live data.
 
-Regenerate with Python, numpy, scipy and Pillow:
-  python3 tools/build_night_bus.py "../Pixel Art/kenney_cube-pets_1.0" --gif "../Pixel Art/Le dernier 11.gif"
+Regenerate with Python, NumPy, SciPy and Pillow:
+  python3 tools/build_night_bus.py
 """
 import argparse
 import json
@@ -454,8 +454,8 @@ def example_gif(root, path):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('assets', type=Path)
     root = Path(__file__).resolve().parents[1]
+    parser.add_argument('assets', type=Path, nargs='?', default=root/'media/cube-pets')
     parser.add_argument('--output', type=Path, default=root/'media/dernier11.bin')
     parser.add_argument('--gif', type=Path)
     args = parser.parse_args()

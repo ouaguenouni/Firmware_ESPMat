@@ -26,6 +26,8 @@ def image(path, marker, limit):
 def package(tag):
     header = (ROOT / 'include/FirmwareVersion.h').read_text()
     version = re.search(r'^#define ESPMAT_VERSION "([^"]+)"$', header, re.M)[1]
+    if tag is None:
+        tag = 'v' + version
     recovery_id = re.search(r'^#define ESPMAT_RECOVERY_ID "(ESPMat/recovery/[1-9][0-9]*)"$', header, re.M)[1]
     if not re.fullmatch(fr'{COMPONENT}\.{COMPONENT}\.{COMPONENT}', version) or tag != 'v' + version:
         raise ValueError('Le tag doit correspondre à ESPMAT_VERSION (vMAJEURE.MINEURE.CORRECTIF).')
@@ -55,5 +57,5 @@ def package(tag):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--tag', required=True)
+    parser.add_argument('--tag', help='Tag Git à contrôler en publication. En local, la version vient de FirmwareVersion.h.')
     package(parser.parse_args().tag)

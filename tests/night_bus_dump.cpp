@@ -29,7 +29,6 @@ int main(int argc,char** argv) {
   const int codes[]={-1,0,1,2,3,45,61,73,95};
   const int waits[]={-1,-1,35940,3600,1201,1200,901,600,301,150,100,35,1,0,0};
   Display::Model m;
-  m.palette=0;m.layout=NightBus::clockLayout;
   const int frames=example?224:567;
   for(int sample=0;sample<(example?frames:frames*8);++sample) {
     const int i=sample%frames;
