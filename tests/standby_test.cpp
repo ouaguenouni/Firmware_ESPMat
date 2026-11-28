@@ -57,6 +57,15 @@ static void testMigration() {
   assert(!completedRadio(ESPMAT_VERSION, false, ESPMAT_VERSION));
   assert(!completedRadio("1.3.1", true, ESPMAT_VERSION));
   assert(newer("1.4.0","1.3.1") && !newer("1.4.0","1.4.0") && !newer("latest","1.4.0"));
+  assert(matchesSuffix("bytes 10000-1302575/1302576",10000,1302576));
+  assert(matchesSuffix("bytes 63-63/64",63,64));
+  assert(!matchesSuffix(nullptr,32,64));
+  assert(!matchesSuffix("bytes 0-63/64",0,64));
+  assert(!matchesSuffix("bytes 0-63/64",32,64));
+  assert(!matchesSuffix("bytes 32-62/64",32,64));
+  assert(!matchesSuffix("bytes 32-63/65",32,64));
+  assert(!matchesSuffix("bytes 32-63/*",32,64));
+  assert(!matchesSuffix("bytes 64-63/64",64,64));
   assert(!prepareOnBoot(false,false,false,false)); // Ordinary radio boot
   assert(prepareOnBoot(true,false,false,false));   // First boot after legacy OTA, including a power cut
   assert(!prepareOnBoot(true,false,true,false));   // Network failure returns to the radio

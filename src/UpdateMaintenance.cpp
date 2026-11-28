@@ -13,6 +13,7 @@
 #include "FirmwareVersion.h"
 #include "MaintenancePlan.h"
 #include "UpdateMaintenance.h"
+#include "WiFiMemory.h"
 #include "StandbyPanel.h"
 #include "StandbyWebImage.h"
 #include <memory>
@@ -51,7 +52,12 @@ void report(Standby::Stage state,const String& text) {
   Serial.println("[Firmware] " + text);
 }
 
-bool fail(const char* text) { failure = text; return false; }
+bool retryable = false;
+bool fail(const String& text, bool canRetry = false) {
+  failure = text;
+  retryable = canRetry;
+  return false;
+}
 
 bool trustedURL(const String& url) {
   return url.startsWith("https://github.com/") ||
@@ -61,11 +67,12 @@ bool trustedURL(const String& url) {
 
 class Download {
   esp_http_client_handle_t client = nullptr;
-  String location;
+  String location, contentRange;
   static esp_err_t header(esp_http_client_event_t* event) {
-    if (event->event_id == HTTP_EVENT_ON_HEADER && strcasecmp(event->header_key, "Location") == 0) {
-      static_cast<Download*>(event->user_data)->location = event->header_value;
-    }
+    if (event->event_id != HTTP_EVENT_ON_HEADER) return ESP_OK;
+    auto* self = static_cast<Download*>(event->user_data);
+    if (!strcasecmp(event->header_key, "Location")) self->location = event->header_value;
+    if (!strcasecmp(event->header_key, "Content-Range")) self->contentRange = event->header_value;
     return ESP_OK;
   }
  public:
@@ -74,14 +81,14 @@ class Download {
   void close() {
     if (client) { esp_http_client_cleanup(client); client = nullptr; }
   }
-  bool open(String url) {
+  bool open(String url, size_t offset = 0, size_t total = 0) {
     for (unsigned hop = 0; hop <= 4; ++hop) {
       if (!trustedURL(url)) return fail("Adresse de téléchargement refusée.");
       close();
-      location = "";
+      location = ""; contentRange = ""; length = 0;
       esp_http_client_config_t cfg = {};
       cfg.url = url.c_str();
-      cfg.timeout_ms = 15000;
+      cfg.timeout_ms = 12000;
       cfg.disable_auto_redirect = true;
       cfg.crt_bundle_attach = esp_crt_bundle_attach;
       cfg.user_agent = "Firmware-ESPMat/1";
@@ -90,13 +97,31 @@ class Download {
       cfg.buffer_size = 4096;
       cfg.buffer_size_tx = 3072; // Signed GitHub asset URLs can exceed 1 KiB.
       client = esp_http_client_init(&cfg);
-      if (!client || esp_http_client_open(client, 0) != ESP_OK) return fail("Connexion sécurisée à GitHub impossible.");
+      if (!client) return fail("Mémoire insuffisante pour la connexion HTTPS.");
+      esp_http_client_set_header(client, "Accept-Encoding", "identity");
+      if (offset) {
+        const String range = "bytes=" + String(offset) + "-";
+        esp_http_client_set_header(client, "Range", range.c_str());
+      }
+      if (esp_http_client_open(client, 0) != ESP_OK) return fail("Connexion sécurisée à GitHub interrompue.", true);
       length = esp_http_client_fetch_headers(client);
       const int status = esp_http_client_get_status_code(client);
-      if (status == 200 && length >= 0) return true;
+      if (length < 0 || status <= 0) {
+        Serial.printf("[OTA] %s : en-tête interrompu (statut %d, errno %d, signal %d dBm, mémoire %u).\n",
+                      url.substring(8, url.indexOf('/', 8)).c_str(), status, esp_http_client_get_errno(client),
+                      WiFi.RSSI(), ESP.getFreeHeap());
+        return fail("La connexion à GitHub a été interrompue avant sa réponse.", true);
+      }
+      if (status == 200 || status == 206) {
+        if (offset ? status != 206 || !MaintenancePlan::matchesSuffix(contentRange.c_str(), offset, total)
+                   : status != 200)
+          return fail("GitHub a renvoyé une plage d’octets différente de celle demandée.");
+        if (total && length && size_t(length) != total - offset)
+          return fail("Taille du fichier GitHub incorrecte.");
+        return true;
+      }
       if (status != 301 && status != 302 && status != 303 && status != 307 && status != 308) {
-        failure = "GitHub a répondu HTTP " + String(status) + ".";
-        return false;
+        return fail("GitHub a répondu HTTP " + String(status) + ".", status == 408 || status == 429 || status >= 500);
       }
       if (location.startsWith("/") && !location.startsWith("//"))
         location = url.substring(0, url.indexOf('/', 8)) + location;
@@ -110,7 +135,7 @@ class Download {
 
 struct Release { String version, sha; size_t size = 0; };
 
-bool getRelease(Release& out) {
+bool readManifest(Release& out) {
   uint32_t number;
   if (requested.length() && !parseUpdateVersion(requested.c_str(), number)) return fail("Version demandée invalide.");
   const String prefix = requested.isEmpty() ? "latest/download/" : "download/v" + requested + "/";
@@ -118,14 +143,18 @@ bool getRelease(Release& out) {
   if (!file.open(String(releases) + prefix + "manifest.json")) return false;
   char raw[768];
   int count = 0;
-  while (count < int(sizeof(raw))) {
-    const int n = file.read(raw + count, sizeof(raw) - count);
-    if (n < 0) return fail("Lecture du manifeste interrompue.");
+  if (file.length >= int(sizeof(raw))) return fail("Manifeste trop volumineux.");
+  const int limit = file.length ? file.length : sizeof(raw);
+  while (count < limit) {
+    const int n = file.read(raw + count, limit - count);
+    if (n < 0) return fail("Lecture du manifeste interrompue.", true);
     if (!n) break;
     count += n;
   }
+  if (!count || (file.length && count != file.length) || !file.complete())
+    return fail("Le manifeste GitHub est arrivé incomplet.", true);
   StaticJsonDocument<768> doc;
-  if (!count || count == sizeof(raw) || !file.complete() || deserializeJson(doc, raw, count) ||
+  if (count == sizeof(raw) || deserializeJson(doc, raw, count) ||
       doc["schema"] != 1 || doc["target"] != ESPMAT_TARGET || doc["asset"] != "firmware.bin")
     return fail("Manifeste incompatible avec cette matrice.");
   out.version = doc["version"] | "";
@@ -142,10 +171,59 @@ bool getRelease(Release& out) {
   return true;
 }
 
-bool install(const Release& release) {
+void pauseBeforeRetry(unsigned attempt) {
+  const uint32_t start = millis();
+  while (millis() - start < 400U * attempt) { http->handleClient(); delay(10); }
+}
+
+bool getRelease(Release& release) {
+  for (unsigned attempt = 1; ; ++attempt) {
+    if (readManifest(release)) return true;
+    if (!retryable || attempt >= 4) return false;
+    report(Standby::Stage::check, failure + " Nouvelle lecture du manifeste…");
+    pauseBeforeRetry(attempt);
+  }
+}
+
+class FirmwareStream {
   Download file;
-  if (!file.open(String(releases) + "download/v" + release.version + (preparing?"/updater.bin":"/firmware.bin"))) return false;
-  if (file.length && size_t(file.length) != release.size) return fail("Taille du fichier GitHub incorrecte.");
+  const String url;
+  const size_t size;
+  size_t received = 0;
+  unsigned reconnects = 0;
+  bool connected = false;
+public:
+  FirmwareStream(const String& asset, size_t bytes) : url(asset), size(bytes) {}
+  int read(uint8_t* data, size_t capacity) {
+    const size_t remaining = size - received;
+    if (!remaining) return 0;
+    const size_t amount = remaining < capacity ? remaining : capacity;
+    for (unsigned attempt = 0; attempt < 4; ++attempt) {
+      if (connected || file.open(url, received, size)) {
+        connected = true;
+        const int n = file.read(data, amount);
+        if (n > 0) { received += n; return n; }
+        fail("Téléchargement Wi-Fi interrompu.", true);
+      }
+      file.close();
+      connected = false;
+      if (!retryable || attempt == 3 || ++reconnects > 32) return -1;
+      report(preparing ? Standby::Stage::prepare : Standby::Stage::download,
+             failure + " Reprise à " + String(received) + " octets.");
+      pauseBeforeRetry(attempt + 1);
+    }
+    return -1;
+  }
+  bool complete() {
+    if (received != size) return false;
+    if (file.length > 0) return true; // The validated Content-Length ends here.
+    uint8_t extra;
+    return file.read(&extra, 1) == 0 && file.complete();
+  }
+};
+
+bool install(const Release& release) {
+  FirmwareStream file(String(releases) + "download/v" + release.version + (preparing?"/updater.bin":"/firmware.bin"), release.size);
   // Reserve the transfer buffer only during maintenance. Normal radio and Bluetooth
   // operation on the 4 MiB board share the same internal RAM.
   constexpr size_t chunkSize = 4096;
@@ -156,7 +234,7 @@ bool install(const Release& release) {
   int got = 0;
   while (got < headerSize) {
     const int n = file.read(buffer.get() + got, headerSize - got);
-    if (n <= 0) return fail("En-tête du firmware incomplet.");
+    if (n <= 0) return false;
     got += n;
   }
   if (buffer[0] != 0xe9 || buffer[12] != 0 || buffer[13] != 0) return fail("Image incompatible avec l’ESP32.");
@@ -177,24 +255,34 @@ bool install(const Release& release) {
         productMatches = ++matched == marker.length() + 1; // include the trailing NUL
       } else { matched = buffer[i] == uint8_t(marker[0]) ? 1 : 0; }
     }
-    if (esp_ota_write(handle, buffer.get(), n) != ESP_OK) break;
+    if (esp_ota_write(handle, buffer.get(), n) != ESP_OK) {
+      fail("Échec d’écriture dans la mémoire de la matrice.");
+      break;
+    }
     mbedtls_sha256_update_ret(&hash, buffer.get(), n);
     total += n;
-    progress = 100 * total / release.size;
+    const unsigned percent = 100 * total / release.size;
+    if (percent / 10 > progress / 10) Serial.printf("[OTA] %u %% (%u/%u octets).\n", percent, total, release.size);
+    progress = percent;
     screen.show(stage,progress);
     http->handleClient();
     delay(1);
     n = file.read(buffer.get(), chunkSize);
   }
-  report(Standby::Stage::verify,"Vérification du fichier reçu…");
   uint8_t digest[32];
   char hex[65];
   mbedtls_sha256_finish_ret(&hash, digest);
   mbedtls_sha256_free(&hash);
   for (unsigned i = 0; i < 32; ++i) snprintf(hex + i * 2, 3, "%02x", digest[i]);
-  if (n != 0 || total != release.size || !file.complete() || !productMatches || release.sha != hex) {
+  if (n != 0 || total != release.size) {
+    Serial.printf("[OTA] Transfert arrêté à %u/%u octets.\n",total,release.size);
     esp_ota_abort(handle);
-    return fail("Téléchargement incomplet ou firmware non conforme. La maintenance réessaiera.");
+    return false;
+  }
+  report(Standby::Stage::verify,"Vérification du fichier reçu…");
+  if (!file.complete() || !productMatches || release.sha != hex) {
+    esp_ota_abort(handle);
+    return fail("Le fichier reçu ne correspond pas au firmware annoncé. Installation annulée.");
   }
   if (esp_ota_end(handle)!=ESP_OK) return fail("Image ESP32 invalide.");
   // While preparing recovery, keep the running radio selected even after a power loss.
@@ -324,9 +412,11 @@ bool begin(WebServer& web) {
   const bool flipped=wifi.getBool("flip180",true);
   wifi.end();startDisplay(flipped);
   snprintf(hostname,sizeof(hostname),"matrix-%06lx",(unsigned long)(ESP.getEfuseMac() & 0xffffff));
+  useFirmwareDownloadBuffers();
   WiFi.persistent(false);
   WiFi.setHostname(hostname);
   WiFi.mode(WIFI_STA);
+  WiFi.setSleep(false);
   WiFi.setAutoReconnect(true);
   WiFi.begin(ssid.c_str(), password.c_str());
   configTime(0, 0, "pool.ntp.org", "time.cloudflare.com");
@@ -351,6 +441,7 @@ bool begin(WebServer& web) {
 
 void tick() {
   if (WiFi.isConnected() && !connectedServices) {
+    Serial.printf("[OTA] Wi-Fi connecté (signal %d dBm, mémoire %u).\n", WiFi.RSSI(), ESP.getFreeHeap());
     http->begin();
     if (MDNS.begin(hostname)) MDNS.addService("http", "tcp", 80);
     connectedServices = true;

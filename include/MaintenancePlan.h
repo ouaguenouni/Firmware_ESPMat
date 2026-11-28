@@ -2,6 +2,7 @@
 #include "FirmwareVersion.h"
 #include "UpdateVersion.h"
 #include <cstring>
+#include <cstdio>
 
 namespace MaintenancePlan {
 constexpr char recoveryID[]=ESPMAT_RECOVERY_ID;
@@ -20,5 +21,13 @@ inline bool validSlots(bool preparing,uint32_t running,uint32_t boot,uint32_t de
   return running==boot && (preparing
     ? running==radioAddress && destination==recoveryAddress && capacity==recoverySize
     : running==recoveryAddress && destination==radioAddress && capacity==radioSize);
+}
+
+// Only append a partial response for exactly the missing suffix of this image.
+inline bool matchesSuffix(const char* contentRange, unsigned offset, unsigned size) {
+  if (!offset || offset >= size || !contentRange) return false;
+  char expected[48];
+  std::snprintf(expected, sizeof(expected), "bytes %u-%u/%u", offset, size - 1, size);
+  return std::strcmp(contentRange, expected) == 0;
 }
 }

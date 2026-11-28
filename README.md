@@ -116,6 +116,8 @@ Remplace le tag d’exemple par la version en cours. La version boîte embarque 
 
 Si GitHub est inaccessible avant l’écriture de la radio, la maintenance relance la radio existante. Une fois l’écriture commencée, la maintenance reste disponible dans sa propre partition et réessaie après le retour du réseau ou du courant. Consulte `/firmware` pour suivre la reprise. La radio redémarre après vérification du modèle, de la version, de la taille, de l’empreinte SHA-256 et du format ESP32.
 
+À partir de la maintenance v1.5.3, une coupure Wi-Fi pendant un transfert déclenche une demande des octets manquants à GitHub. La page indique où reprend le téléchargement. Si la boîte perd son alimentation, le prochain essai reprend depuis le début.
+
 Quand la radio met à jour la maintenance, elle écrit dans l’autre partition et reste elle-même démarrable. Si le téléchargement de la maintenance échoue, ouvre **Mise à jour → Terminer l’installation de la mire** et valide avec le code de la matrice pour réessayer en Wi-Fi.
 
 La musique de démonstration *Summer Park* de Scribe est sous CC0. Les décors Kenney et le décodeur GIF sont accompagnés de leurs notices. [Summer Park](https://opengameart.org/content/summer-park-8bit-tune-loop) · [Décors](media/kenney-streets/PROVENANCE.md) · [Décodeur GIF](web/vendor/README.md)
