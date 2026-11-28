@@ -27,9 +27,11 @@ Une fois associé, l’ESP32 consulte Spotify lui-même, environ toutes les huit
 
 ### Depuis un téléphone Android
 
-Ouvre [Radio Acacias · Messages](https://ouaguenouni.github.io/Firmware_ESPMat/) dans Chrome. Une première fois, sur le Wi-Fi de la matrice, indique son adresse locale et touche **Ouvrir la matrice**. Le bouton **Associer cet ordinateur** du firmware v1.2.0 accepte la clé du téléphone préremplie. Copie la clé publique renvoyée dans l’onglet de messagerie. Compare le repère affiché avec celui de l’écran physique, saisis les six chiffres dans l’onglet de la matrice, puis confirme dans la messagerie.
+Ouvre [Radio Acacias · Messages](https://ouaguenouni.com/Firmware_ESPMat/) dans Chrome. Une première fois, sur le Wi-Fi de la matrice, indique son adresse locale et touche **Ouvrir la matrice**. Le bouton **Associer cet ordinateur** du firmware v1.2.0 accepte la clé du téléphone préremplie. Copie la clé publique renvoyée dans l’onglet de messagerie. Compare le repère affiché avec celui de l’écran physique, saisis les six chiffres dans l’onglet de la matrice, puis confirme dans la messagerie.
 
 Depuis la 4G ou un autre Wi-Fi, écris ton texte, choisis la durée et touche **Envoyer à la matrice**. Dans le menu de Chrome, **Ajouter à l’écran d’accueil** permet de retrouver la messagerie. Utilise le même navigateur en mode normal. Effacer ses données demande une nouvelle association. La matrice accepte un appareil émetteur à la fois.
+
+La messagerie est hébergée sur GitHub Pages. Pour la republier après une modification de `docs/` enregistrée dans Git, lance `git subtree push --prefix=docs origin gh-pages`.
 
 ### Depuis un ordinateur
 
