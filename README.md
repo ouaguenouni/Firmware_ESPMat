@@ -27,7 +27,7 @@ Une fois associé, l’ESP32 consulte Spotify lui-même, environ toutes les huit
 
 ## Envoyer un message depuis Internet
 
-La version **v1.3.0** retire toutes les associations de messages des versions précédentes au premier démarrage. Dans **⚙ Réglages → Appareils associés** (`/radio#messages`), le compteur doit alors indiquer **Aucun appareil associé**. Le passage à la v1.5.0 conserve les associations créées depuis la v1.3.0. L’ESP32 accepte jusqu’à quatre appareils, chacun avec sa propre clé. Les nouvelles associations survivent aux redémarrages.
+La version **v1.3.0** retire toutes les associations de messages des versions précédentes au premier démarrage. Dans **⚙ Réglages → Appareils associés** (`/radio#messages`), le compteur doit alors indiquer **Aucun appareil associé**. Le passage à la v1.5.1 conserve les associations créées depuis la v1.3.0. L’ESP32 accepte jusqu’à quatre appareils, chacun avec sa propre clé. Les nouvelles associations survivent aux redémarrages.
 
 ### Associer un téléphone ou un navigateur d’ordinateur
 
@@ -98,7 +98,7 @@ Pour vérifier une version en local, utilise la chaîne PlatformIO du projet.
 
 ```sh
 pio run -e esp32dev -e updater
-python3 tools/package_release.py --tag v1.5.0
+python3 tools/package_release.py --tag v1.5.1
 python3 tools/build_ui.py
 sh tools/test_live.sh dist/manifest.json
 python3 tests/update_release_test.py

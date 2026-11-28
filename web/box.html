@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer"><meta name="theme-color" content="#f4eedf"><title>Radio Acacias</title>
+<style>
+:root{font:16px/1.5 "DM Sans",system-ui,sans-serif;color:#302b23;background:#f4eedf;--line:#cbbaa1;--orange:#87472f;--paper:#fff9ec}
+*{box-sizing:border-box}body{max-width:43rem;margin:auto;padding:1.15rem clamp(1rem,4vw,2rem) 4rem}header,.row{display:flex;align-items:center;justify-content:space-between;gap:.6rem}header{border-bottom:1px solid var(--line);padding-bottom:.75rem}header b{font:600 1.35rem Georgia,serif;letter-spacing:-.04em}h1,h2{font-family:Baskerville,Georgia,serif;font-weight:500;line-height:1.1;letter-spacing:-.035em}h1{font-size:clamp(2.4rem,8vw,3.4rem);margin:1.5rem 0 1rem}h2{font-size:1.6rem;margin:.2rem 0 .65rem}p{margin:.55rem 0}section{padding:1rem 0;border-bottom:1px solid var(--line)}a{color:var(--orange)}button,input,textarea{font:inherit}button,.action{display:inline-block;cursor:pointer;color:#403223;background:var(--paper);border:1px solid #aa957a;border-radius:.45rem;padding:.55rem .8rem;min-height:44px}button:disabled{opacity:.6}button.primary,.action{color:#fff8e8;background:var(--orange);border-color:var(--orange)}.action{text-decoration:none}#gear{font-family:system-ui,sans-serif;font-size:1.45rem;line-height:1;width:44px;padding:0}.grid{display:grid;grid-template-columns:1fr 1fr;gap:clamp(.6rem,2vw,1.1rem)}.card{display:block;text-align:left;padding:.45rem;overflow:hidden;width:100%;background:var(--paper)}.card[aria-pressed=true]{border:2px solid var(--orange);padding:calc(.45rem - 1px)}.card .name{display:block;font-weight:650;margin:.4rem .2rem .1rem}.card .choice{font-size:.85rem;color:var(--orange);visibility:hidden}.card[aria-pressed=true] .choice{visibility:visible}.thumb{display:block;aspect-ratio:2;background-image:url(/themes.png);background-repeat:no-repeat;background-size:100% 400%;image-rendering:pixelated;border-radius:.18rem;background-color:#30291f}label{display:block;font-weight:600;margin:.7rem 0 .2rem}input,textarea{width:100%;border:1px solid #aa957a;border-radius:.4rem;padding:.55rem;background:#fffdf6;color:inherit}input[type=checkbox]{width:auto}form button,.actions{margin:.55rem 0}.row{flex-wrap:wrap}.row h2,.row p{margin:0}details{margin:.75rem 0}summary{cursor:pointer}code,.text{overflow-wrap:anywhere}.text{white-space:pre-wrap}.mail{width:100%;display:flex;justify-content:space-between;gap:1rem;text-align:left;margin:.35rem 0}.mail b{overflow-wrap:anywhere}.mail span{color:var(--orange)}#error,#msg-error{color:#8a362a}#error:empty,#msg-error:empty{display:none}:focus-visible{outline:3px solid #3c705c;outline-offset:3px}[hidden]{display:none!important}
+</style></head><body>
+<header><b>Radio Acacias</b><button id="gear" type="button" title="Réglages" aria-label="Ouvrir les réglages" aria-expanded="false">⚙</button></header>
+<main><div id="home"><h1>Les cadrans</h1><div id="cards" class="grid">
+<button class="card" id="motel" aria-pressed="false"><span class="thumb" style="background-position:center 0%"></span><span class="name">Motel Azur <span class="choice" aria-hidden="true">✓</span></span></button>
+<button class="card" id="orbite" aria-pressed="false"><span class="thumb" style="background-position:center 33.333%"></span><span class="name">Orbite 61 <span class="choice" aria-hidden="true">✓</span></span></button>
+<button class="card" id="alpin" aria-pressed="false"><span class="thumb" style="background-position:center 66.667%"></span><span class="name">Col des neiges <span class="choice" aria-hidden="true">✓</span></span></button>
+<button class="card" id="abribus" aria-pressed="false"><span class="thumb" style="background-position:center 100%"></span><span class="name">Abribus d’Acacias <span class="choice" aria-hidden="true">✓</span></span></button>
+</div><section id="inbox" hidden><h2>Courrier</h2><div id="letters"></div></section></div>
+<div id="reader" hidden><p><button id="back-mail">‹ Les cadrans</button></p><h1 id="subject" class="text"></h1><p id="full" class="text"></p><p id="left"></p><form id="answer"><label for="reply">Réponse courte (facultatif)</label><input id="reply" maxlength="160" autocomplete="off"><button class="primary" id="ack">Marquer comme lu et retirer</button></form></div>
+<div id="settings" hidden><p><button id="back">‹ Les cadrans</button></p><h1>Réglages</h1>
+<section><h2>Firmware</h2><p id="version"></p><a class="action" href="/firmware">Mise à jour par Wi-Fi</a></section>
+<section><h2>Microsillon · Spotify</h2><p>Le vinyle prend la place des bus pendant la lecture. À la pause, ton cadran revient.</p>
+<p id="status" role="status">Connexion à la radio…</p><a id="track" target="_blank" rel="noreferrer" hidden>Ouvrir le morceau sur Spotify</a>
+<form id="pair"><label for="client">Client ID public Spotify</label><input id="client" required pattern="[0-9a-fA-F]{32}" maxlength="32" autocomplete="off" spellcheck="false">
+<details><summary>Où trouver cet identifiant ?</summary><p>Ouvre ton application dans le <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noreferrer">tableau de bord Spotify</a>. Dans ses réglages, ajoute exactement <code>http://127.0.0.1:43819/callback</code> aux adresses de retour, active Web API et copie le Client ID. Une application en mode développement demande un compte propriétaire Premium.</p></details>
+<button class="primary">Associer mon compte Spotify</button></form>
+<form id="finish" hidden><label for="returned">Adresse de retour de Spotify</label><p>Après avoir accepté chez Spotify, copie l’adresse complète de l’onglet de retour ici, même si cet onglet indique que la connexion a échoué.</p><input id="returned" type="url" required autocomplete="off" spellcheck="false" placeholder="http://127.0.0.1:43819/callback?…"><div class="actions"><button>Terminer l’association</button></div></form>
+<p><button id="forget" hidden>Dissocier mon compte</button></p></section>
+<section id="messages"><h2>Appareils associés</h2>
+<p id="msg-status" role="status">Lecture des associations…</p>
+<p>Sur le téléphone ou l’ordinateur à associer, ouvre cette page sur le Wi-Fi de la matrice. Garde le même navigateur. Une fois associé, cet appareil pourra écrire depuis une autre connexion.</p>
+<button id="msg-add" class="primary" disabled>Associer cet appareil</button>
+<button id="msg-remove" hidden>Tout désassocier</button>
+<details><summary>Utiliser le terminal de l’ordinateur</summary><p>Sur ce Wi-Fi, lance <code id="msg-command"></code>. Compare le repère, puis saisis dans le terminal les six chiffres de l’écran.</p></details>
+<form id="msg-confirm" hidden><label for="msg-pin">Pour retirer tous les accès, saisis les six chiffres de la matrice</label>
+<input id="msg-pin" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off">
+<button>Confirmer la désassociation</button></form><p id="msg-error" role="alert"></p></section>
+<section><h2>Écran</h2><form id="screen"><label for="light">Luminosité</label><input id="light" type="range" min="1" max="255"><label><input type="checkbox" id="flip"> Tourner l’écran de 180°</label><button>Enregistrer</button></form></section>
+<section><h2>Wi-Fi</h2><p id="network"></p><details id="join"><summary>Changer de réseau</summary><form id="wifi"><label for="ssid">Nom du réseau</label><input id="ssid" maxlength="32" required><label for="password">Mot de passe</label><input id="password" type="password" autocomplete="new-password" maxlength="63"><button>Connecter la boîte</button></form></details></section></div>
+<p id="error" role="status" aria-live="polite"></p></main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),callback='http://127.0.0.1:43819/callback';
+let popup,state='',opened=null,expiryTimer,formReady=false,inboxVersion=0;
+let listTimers=[];
+const report=e=>{$('error').textContent=e.message;};
+async function request(path,fields){
+  const res=await fetch(path,{method:fields?'POST':'GET',headers:fields?{'X-Matrix-Control':'1'}:{},body:fields?new URLSearchParams(fields):undefined,cache:'no-store'});
+  const data=await res.json();if(!res.ok)throw Object.assign(Error(data.error||'La matrice ne répond pas.'),{reason:data.reason});return data;
+}
+
+function show(view){
+  for(const id of ['home','reader','settings'])$(id).hidden=id!==view;
+  $('gear').setAttribute('aria-expanded',String(view==='settings'));
+  if(view!=='reader'){
+    ++inboxVersion;clearTimeout(expiryTimer);opened=null;$('full').textContent='';$('subject').textContent='';$('reply').value='';
+  }
+}
+function navigate(){const settings=/^#(reglages|messages|app-key|app-proof)/.test(location.hash)||location.pathname==='/setup';show(settings?'settings':'home');}
+$('gear').onclick=()=>{if($('settings').hidden){location.hash='reglages';show('settings');}else goHome();};
+function goHome(){history.replaceState(null,'','/');show('home');}
+$('back').onclick=$('back-mail').onclick=goHome;
+window.addEventListener('hashchange',navigate);navigate();
+async function refresh(){
+  const s=await request('/api/radio'),sp=s.spotify;
+  for(const id of ['motel','orbite','alpin','abribus'])$(id).setAttribute('aria-pressed',String(s.layout===id));
+  $('version').textContent='Version installée · v'+s.version;
+  $('network').textContent=s.online?'Connectée à '+s.ssid:'En attente du Wi-Fi.';
+  if(!formReady){$('flip').checked=s.flip;$('light').value=s.brightness;$('join').open=!s.online;formReady=true;}
+  $('status').textContent=sp.playing?sp.title+' · '+sp.artist:sp.message;
+  $('pair').hidden=sp.linked;$('forget').hidden=!sp.linked;
+  $('track').hidden=!sp.playing||!/^[a-zA-Z0-9]{22}$/.test(sp.track||'');
+  if(!$('track').hidden)$('track').href='https://open.spotify.com/track/'+sp.track;
+}
+for(const id of ['motel','orbite','alpin','abribus'])$(id).onclick=async()=>{
+  try{await request('/api/theme',{id});await refresh();$('error').textContent='';}catch(e){report(e);}
+};
+$('screen').onsubmit=async e=>{e.preventDefault();try{await request('/api/display',{flip:$('flip').checked?'1':'0',brightness:$('light').value});$('error').textContent='Écran réglé.';}catch(err){report(err);}};
+$('wifi').onsubmit=async e=>{e.preventDefault();try{await request('/api/wifi',{ssid:$('ssid').value,password:$('password').value});$('password').value='';$('error').textContent='Connexion au réseau en cours…';}catch(err){report(err);}};
+function closeLetter(message){goHome();$('error').textContent=message;void inbox().catch(report);}
+async function readLetter(row){
+  const serial=++inboxVersion;
+  try{
+    const start=performance.now(),data=await request('/api/inbox/open',{slot:row.slot,id:row.id});
+    if(serial!==inboxVersion)return;
+    const remaining=data.until-data.now-(performance.now()-start);
+    if(remaining<=0){closeLetter('Ce message a expiré.');return;}
+    show('reader');opened={slot:row.slot,id:row.id};
+    $('subject').textContent=data.subject;$('full').textContent=data.body;$('reply').value='';$('ack').textContent='Marquer comme lu et retirer';
+    $('left').textContent='Disponible jusqu’à '+new Date(data.until).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+'.';
+    clearTimeout(expiryTimer);expiryTimer=setTimeout(()=>closeLetter('Ce message a expiré.'),remaining);
+  }catch(e){report(e);}
+}
+async function inbox(){
+  const serial=inboxVersion,start=performance.now(),data=await request('/api/inbox');if(serial!==inboxVersion)return;
+  for(const t of listTimers)clearTimeout(t);listTimers=[];
+  const elapsed=performance.now()-start,rows=data.messages.filter(r=>r.until-data.now>elapsed);$('letters').replaceChildren();$('inbox').hidden=!rows.length;
+  for(const row of rows.sort((a,b)=>b.id-a.id)){
+    const b=document.createElement('button'),title=document.createElement('b'),verb=document.createElement('span');
+    b.className='mail';title.textContent=row.subject;verb.textContent='Lire ›';b.append(title,verb);b.onclick=()=>readLetter(row);$('letters').append(b);
+    listTimers.push(setTimeout(()=>{b.remove();$('inbox').hidden=!$('letters').childElementCount;},Math.max(1,row.until-data.now-elapsed)));
+  }
+  if(opened && !rows.some(row=>row.id===opened.id && row.slot===opened.slot)){goHome();$('error').textContent='Ce message a été retiré ou a expiré.';}
+}
+$('reply').oninput=()=>{$('ack').textContent=$('reply').value.trim()?'Répondre et retirer':'Marquer comme lu et retirer';};
+$('answer').onsubmit=async e=>{
+  e.preventDefault();if(!opened)return;const row=opened,reply=$('reply').value.trim();
+  if(new TextEncoder().encode(reply).length>160){report(Error('Raccourcis la réponse à 160 octets.'));return;}
+  $('ack').disabled=true;
+  try{await request('/api/inbox/read',{slot:row.slot,id:row.id,reply});if(opened===row)closeLetter(reply?'Réponse enregistrée.':'Lecture confirmée.');}
+  catch(err){report(err);}finally{$('ack').disabled=false;}
+};
+try{$('client').value=localStorage.getItem('matrix.spotify.client')||'';}catch{}
+try{state=sessionStorage.getItem('radio.spotify.state')||'';}catch{}$('finish').hidden=!state;
+$('pair').onsubmit=async e=>{
+  e.preventDefault();$('error').textContent='';popup=window.open('about:blank','_blank');
+  if(!popup){report(Error('Autorise la fenêtre Spotify pour poursuivre.'));return;}
+  try{const id=$('client').value.trim();const r=await request('/api/radio/spotify',{action:'authorize',client:id});const url=new URL(r.url);
+    if(url.origin!=='https://accounts.spotify.com')throw Error('Adresse Spotify invalide.');
+    state=url.searchParams.get('state');try{sessionStorage.setItem('radio.spotify.state',state);localStorage.setItem('matrix.spotify.client',id);}catch{}
+    $('finish').hidden=false;popup.location.replace(url.href);
+  }catch(err){popup.close();report(err);}
+};
+async function finish(value){
+  const u=new URL(value);if(u.origin+u.pathname!==callback||u.username||u.password||u.hash||!state||u.searchParams.get('state')!==state)throw Error('Cette adresse ne correspond pas à ton association.');
+  if(!u.searchParams.has('code'))throw Error('Association annulée chez Spotify.');
+  await request('/api/radio/spotify',{action:'complete',state,code:u.searchParams.get('code')});
+  state='';try{sessionStorage.removeItem('radio.spotify.state');}catch{}$('returned').value='';$('finish').hidden=true;
+  if(popup&&!popup.closed)popup.close();$('error').textContent='';await refresh();
+}
+$('finish').onsubmit=e=>{e.preventDefault();finish($('returned').value).catch(report);};
+window.addEventListener('message',e=>{
+  if(!state||!popup||e.source!==popup||e.origin!==new URL(callback).origin)return;
+  if(e.data?.type==='matrix-spotify-ready')popup.postMessage({type:'matrix-spotify-request',state},e.origin);
+  if(e.data?.type==='matrix-spotify-callback')finish(e.data.url).catch(report);
+});
+$('forget').onclick=async()=>{try{await request('/api/radio/spotify',{action:'forget'});await refresh();}catch(e){report(e);}};
+const app='https://ouaguenouni.com/Firmware_ESPMat/?v=3', inviteKey='acacias.invitation';
+const msgApi=fields=>request('/api/messages',fields);
+const msgError=e=>{$('msg-error').textContent=e.message;};
+let removeToken='';
+function openApp(step,fields){
+  const url=new URL(app);url.hash=step+'?'+new URLSearchParams(fields);
+  location.replace(url.href);
+}
+async function msgStatus(){
+  const {count,capacity}=await msgApi();
+  $('msg-status').textContent=count?count+' / '+capacity+' appareils associés.':'Aucun appareil associé.';
+  $('msg-remove').hidden=!count;$('msg-add').disabled=false;
+}
+$('msg-command').textContent='matrice associer '+location.origin;
+$('msg-add').onclick=async()=>{
+  $('msg-add').disabled=true;$('msg-error').textContent='';
+  try{
+    const {token}=await msgApi({action:'invite'});
+    sessionStorage.setItem(inviteKey,token);
+    openApp('invitation',{token,radio:location.origin});
+  }catch(e){msgError(e);$('msg-add').disabled=false;}
+};
+$('msg-remove').onclick=async()=>{
+  try{
+    const {token}=await msgApi({action:'remove'});
+    if(!token){await msgStatus();return;}
+    removeToken=token;$('msg-pin').value='';$('msg-confirm').hidden=false;
+    $('msg-error').textContent='';$('msg-pin').focus();
+  }catch(e){msgError(e);}
+};
+$('msg-confirm').onsubmit=async e=>{
+  e.preventDefault();
+  try{
+    await msgApi({action:'revoke',token:removeToken,code:$('msg-pin').value});
+    removeToken='';$('msg-confirm').hidden=true;$('msg-pin').value='';
+    sessionStorage.removeItem(inviteKey);$('msg-error').textContent='';await msgStatus();
+  }catch(err){msgError(err);}
+};
+async function resumeApp(){
+  const [step,raw]=location.hash.slice(1).split('?');
+  if(step!=='app-key' && step!=='app-proof')return;
+  history.replaceState(null,'',location.pathname+'#messages');
+  const params=new URLSearchParams(raw),token=params.get('token');
+  if(!token || sessionStorage.getItem(inviteKey)!==token)throw Error('Rouvre cette page dans le même navigateur et touche « Associer cet appareil ».');
+  if(step==='app-key'){
+    const {peer}=await msgApi({action:'start',token,public:params.get('public')||''});
+    openApp('repere',{token,peer});
+  }else{
+    let reply;
+    try{reply=await msgApi({action:'confirm',token,proof:params.get('proof')||''});}
+    catch(e){
+      if(e.reason==='code'){openApp('ressaisir',{token});return;}
+      throw e;
+    }
+    openApp('valide',{token,receipt:reply.receipt});
+  }
+}
+
+msgStatus().catch(msgError);resumeApp().catch(msgError);
+let watchTimer;
+async function watch(){clearTimeout(watchTimer);if(document.hidden)return;try{await Promise.all([refresh(),inbox()]);}catch(e){report(e);}finally{watchTimer=setTimeout(watch,4500);}}
+document.addEventListener('visibilitychange',watch);watch();
+</script></body></html>

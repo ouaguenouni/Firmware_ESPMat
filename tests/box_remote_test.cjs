@@ -17,7 +17,7 @@ async function request(path,opts){
   const post=opts.method==='POST',fields=Object.fromEntries(opts.body||[]);
   if(post)assert.equal(opts.headers['X-Matrix-Control'],'1');
   if(path==='/api/messages')return Response.json({count:1,capacity:4});
-  if(path==='/api/radio')return Response.json({version:'1.5.0',layout:theme,spotify:{linked:true}});
+  if(path==='/api/radio')return Response.json({version:'1.5.1',layout:theme,spotify:{linked:true}});
   if(path==='/api/theme'){theme=fields.id;return Response.json({ok:true});}
   const row=stored && now<stored.until?stored:null;
   if(path==='/api/inbox')return Response.json({now,messages:row?[{slot:0,id:row.id,until:row.until,subject:row.subject}]:[]});
