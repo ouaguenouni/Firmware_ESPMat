@@ -14,6 +14,8 @@ c++ -std=c++11 -Wall -Wextra -Werror tests/frame_protocol_test.cpp -o "$workdir/
 "$workdir/frame"
 c++ -std=c++11 -Wall -Wextra -Werror -DPIXEL_COLOR_DEPTH_BITS=6 -I '.pio/libdeps/esp32dev/ESP32 HUB75 LED MATRIX PANEL DMA Display/src' tests/panel_colour_test.cpp -o "$workdir/colour"
 "$workdir/colour"
+c++ -std=c++11 -Wall -Wextra -Werror -Iinclude -I.pio/libdeps/esp32dev/ArduinoJson/src tests/standby_test.cpp -o "$workdir/standby"
+"$workdir/standby" "$@"
 c++ -std=c++11 -Wall -Wextra -Werror -Iinclude tests/gift_state_test.cpp -o "$workdir/gift-state"
 "$workdir/gift-state"
 c++ -std=c++11 -Wall -Wextra -Werror -Iinclude tests/gift_display_dump.cpp -o "$workdir/gift-dump"
@@ -24,6 +26,7 @@ c++ -std=c++11 -Wall -Wextra -Werror -Iinclude -I.pio/libdeps/esp32dev/ArduinoJs
 node tests/retro_preview_test.mjs "$workdir/retro-radio"
 
 node tests/wifi_form_test.cjs
+node tests/firmware_page_test.cjs
 c++ -std=c++11 -Wall -Wextra -Werror -Iinclude tests/music_test.cpp -o "$workdir/music"
 "$workdir/music"
 node tests/spotify_test.cjs

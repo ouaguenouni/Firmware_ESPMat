@@ -14,8 +14,11 @@ assert.match(source,/sendPage\(wifiSetupVisible\(\) \? WEB_UI : MUSIC_UI\)/);
 for(const route of ['panel','setup','inge'])assert(source.includes('server.on("/'+route+'", HTTP_GET, panelTools)'));
 assert.match(html,/<a .*?href="\/panel"/);assert.doesNotMatch(html,/<script src=|href="music.css"|src="spotify-mark.svg"/);
 const scripts=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(match=>match[1]);
-assert.equal(scripts.length,5);
-for(const [i,name] of ['panel-request','spotify','phone-music','speaker','music'].entries())assert.equal(scripts[i],fs.readFileSync('web/'+name+'.js','utf8'));
+assert.equal(scripts.length,1);
+assert.equal(scripts[0],fs.readFileSync('web/music-bundle.min.js','utf8'));
+const sources=['panel-request','spotify','phone-music','speaker','music'].map(name=>fs.readFileSync('web/'+name+'.js','utf8'));
+const stamp=require('node:crypto').createHash('sha256').update("'use strict';\n"+sources.join('\n;\n')).digest('hex');
+assert(scripts[0].startsWith('// Music script source SHA-256 '+stamp+'\n'));
 
 let active=null;
 class Element {

@@ -7,9 +7,13 @@ Firmware de la radio à matrice HUB75 de 64 × 32 pixels, avec un ESP32 classiqu
 1. Sur ton téléphone ou ton ordinateur connecté au même Wi-Fi, ouvre le panneau habituel de la matrice.
 2. Choisis **Mise à jour**, puis **Rechercher une version sur GitHub**. La page affiche la version installée et la version disponible.
 3. Si une nouvelle version est proposée, choisis **Afficher le code sur la matrice**. Recopie les six chiffres de l’écran et appuie sur **Installer**.
-4. Laisse la radio alimentée. L’écran peut rester noir pendant le téléchargement. La page indique la progression puis la version installée après le redémarrage.
+4. Laisse la radio alimentée. La mire **PLEASE STAND BY** affiche le pourcentage du téléchargement, puis **VERIF** pendant le contrôle du fichier. La page indique la version installée après le redémarrage.
 
 Tu peux aussi ajouter `/firmware` à l’adresse de la matrice. Les réglages Wi-Fi, les préférences et la rotation de l’écran sont conservés.
+
+![Mire de mise à jour de la matrice, avec ses quatre cadrans et son bandeau PLEASE STAND BY](media/standby.png)
+
+**Premier passage depuis une v1.3.x**. L’ancienne maintenance garde l’écran éteint pendant le téléchargement de la nouvelle radio. Au redémarrage, la v1.4.0 affiche la mire et installe à son tour la maintenance par Wi-Fi. Laisse-la terminer ce second téléchargement. Les mises à jour suivantes affichent la mire dès la connexion. Le bouton **Voir la mire sur la matrice · 5 s** permet ensuite de l’essayer et de retrouver automatiquement son cadran.
 
 ## Cadrans rétro et lecture Spotify
 
@@ -77,14 +81,16 @@ git tag v1.0.2
 git push origin v1.0.2
 ```
 
-Le workflow **Publier le firmware** compile la radio et le programme de maintenance, lance les tests et publie les trois fichiers ensemble dans une GitHub Release. Le panneau propose ensuite la nouvelle version. Chaque version publiée garde son propre tag et ses fichiers.
+Le workflow **Publier le firmware** compile les deux programmes et lance les tests. Il publie `firmware.bin`, `updater.bin`, leur manifeste, le paquet d’installation USB et la commande `matrice.mjs` dans la même GitHub Release. Le panneau propose ensuite la nouvelle version. Chaque version publiée garde son propre tag et ses fichiers.
+
+Si le programme de maintenance évolue, augmente aussi la révision dans `ESPMAT_RECOVERY_ID`. Au premier démarrage de la nouvelle radio, une matrice équipée de l’ancienne révision téléchargera la nouvelle maintenance depuis la même version GitHub.
 
 Pour vérifier une version en local, utilise la chaîne PlatformIO du projet.
 
 ```sh
 pio run -e esp32dev -e updater
-sh tools/test_live.sh
 python3 tools/package_release.py --tag v1.0.1
+sh tools/test_live.sh dist/manifest.json
 python3 tests/update_release_test.py
 ```
 
@@ -92,6 +98,8 @@ Remplace le tag d’exemple par la version en cours. Construis une version publi
 
 ## En cas d’interruption
 
-Si GitHub est inaccessible avant l’écriture, le programme de maintenance relance la radio existante. Une fois l’écriture commencée, il reste disponible dans sa propre partition et réessaie le téléchargement après le retour du réseau ou du courant. Laisse la matrice sur son Wi-Fi habituel et consulte `/firmware` pour suivre la reprise. La radio redémarre après vérification du modèle, de la version, de la taille, de l’empreinte SHA-256 et du format ESP32. Le programme de maintenance lui-même se réinstalle par USB.
+Si GitHub est inaccessible avant l’écriture de la radio, la maintenance relance la radio existante. Une fois l’écriture commencée, la maintenance reste disponible dans sa propre partition et réessaie après le retour du réseau ou du courant. Consulte `/firmware` pour suivre la reprise. La radio redémarre après vérification du modèle, de la version, de la taille, de l’empreinte SHA-256 et du format ESP32.
+
+Quand la radio met à jour la maintenance, elle écrit dans l’autre partition et reste elle-même démarrable. Si le téléchargement de la maintenance échoue, ouvre **Mise à jour → Terminer l’installation de la mire** et valide avec le code de la matrice pour réessayer en Wi-Fi.
 
 La musique de démonstration *Summer Park* de Scribe est sous CC0. Les décors Kenney et le décodeur GIF sont accompagnés de leurs notices. [Summer Park](https://opengameart.org/content/summer-park-8bit-tune-loop) · [Décors](media/kenney-streets/PROVENANCE.md) · [Décodeur GIF](web/vendor/README.md)

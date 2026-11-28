@@ -24,6 +24,7 @@ reader = reader[:reader.index('  this.decodeAndBlitFrameBGRA')] + reader[reader.
 args = argparse.ArgumentParser(description=__doc__)
 args.add_argument('--refresh-gif-reader', metavar='TERSER', help='Regenerate the bundled decoder with Terser (5.44.1).')
 args.add_argument('--refresh-panel', '--refresh-renderers', metavar='TERSER', help='Regenerate the embedded panel scripts with Terser (5.44.1).')
+args.add_argument('--refresh-music', metavar='TERSER', help='Regenerate the embedded music scripts with Terser (5.44.1).')
 options = args.parse_args()
 
 def bundle(source, filename, prefix, flag, compiler):
@@ -66,10 +67,13 @@ music = (root / 'web/music.html').read_text()
 music = music.replace('<link rel="stylesheet" href="music.css">', '<style>' + (root / 'web/music.css').read_text() + '</style>')
 logo = base64.b64encode((root / 'web/spotify-mark.svg').read_bytes()).decode('ascii')
 music = music.replace('src="spotify-mark.svg"', 'src="data:image/svg+xml;base64,' + logo + '"')
-for name in ('panel-request.js', 'spotify.js', 'phone-music.js', 'speaker.js', 'music.js'):
-    tag = f'<script src="{name}"></script>'
-    assert music.count(tag) == 1
-    music = music.replace(tag, '<script>' + (root / 'web' / name).read_text() + '</script>')
+music_scripts = ('panel-request.js', 'spotify.js', 'phone-music.js', 'speaker.js', 'music.js')
+tags = '\n'.join(f'<script src="{name}"></script>' for name in music_scripts)
+assert music.count(tags) == 1
+music_source = "'use strict';\n" + '\n;\n'.join((root / 'web' / name).read_text() for name in music_scripts)
+music_script = bundle(music_source, 'web/music-bundle.min.js', '// Music script source SHA-256 ',
+                      '--refresh-music', options.refresh_music)
+music = music.replace(tags, '<script>' + music_script + '</script>')
 assert ')MATRIX_UI"' not in html and ')MUSIC_UI"' not in music
 
 def gzip_literal(name, text):

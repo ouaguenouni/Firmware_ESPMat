@@ -25,7 +25,14 @@ class FirmwareUpdateTest(unittest.TestCase):
             folder = Path(directory)
             with ZipFile(root / 'dist/installation-usb.zip') as archive:
                 archive.extractall(folder)
-            version = checked_files(folder)['version']
+            manifest = checked_files(folder)
+            version = manifest['version']
+            updater = root / 'dist' / manifest['updater_asset']
+            recovery = image(updater, manifest['updater_id'], NEW[3][3])
+            self.assertEqual(len(recovery), manifest['updater_size'])
+            self.assertEqual(recovery, (folder / 'updater.bin').read_bytes())
+            self.assertEqual((root / 'dist/firmware.bin').read_bytes(), (folder / 'firmware.bin').read_bytes())
+            self.assertEqual((root / 'dist/manifest.json').read_bytes(), (folder / 'manifest.json').read_bytes())
             data = bytearray((folder / 'partitions.bin').read_bytes())
             self.assertEqual(layout(data), NEW)
             data[12] ^= 1

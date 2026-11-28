@@ -24,20 +24,23 @@ def image(path, marker, limit):
 
 
 def package(tag):
-    version = re.search(r'^#define ESPMAT_VERSION "([^"]+)"$', (ROOT / 'include/FirmwareVersion.h').read_text(), re.M)[1]
+    header = (ROOT / 'include/FirmwareVersion.h').read_text()
+    version = re.search(r'^#define ESPMAT_VERSION "([^"]+)"$', header, re.M)[1]
+    recovery_id = re.search(r'^#define ESPMAT_RECOVERY_ID "(ESPMat/recovery/[1-9][0-9]*)"$', header, re.M)[1]
     if not re.fullmatch(fr'{COMPONENT}\.{COMPONENT}\.{COMPONENT}', version) or tag != 'v' + version:
         raise ValueError('Le tag doit correspondre à ESPMAT_VERSION (vMAJEURE.MINEURE.CORRECTIF).')
     if '#define YOUTUBE_API_KEY ""\n' not in (ROOT / 'include/local_config.h').read_text():
         raise ValueError('Construire la version publique dans un dossier propre, avec une clé YouTube vide.')
     build = ROOT / '.pio/build'
     radio = image(build / 'esp32dev/firmware.bin', TARGET + '/v' + version, NEW[2][3])
-    updater = image(build / 'updater/firmware.bin', 'ESPMat/recovery/1', NEW[3][3])
+    updater = image(build / 'updater/firmware.bin', recovery_id, NEW[3][3])
     table = (build / 'esp32dev/partitions.bin').read_bytes()
     if layout(table) != NEW or (build / 'updater/partitions.bin').read_bytes() != table:
         raise ValueError('Les deux programmes doivent utiliser la même table de partitions.')
     digest = lambda data: hashlib.sha256(data).hexdigest()
     manifest = dict(schema=1, target=TARGET, version=version, asset='firmware.bin', size=len(radio),
-                    sha256=digest(radio), updater_sha256=digest(updater), partitions_sha256=digest(table))
+                    sha256=digest(radio), updater_asset='updater.bin', updater_id=recovery_id,
+                    updater_size=len(updater), updater_sha256=digest(updater), partitions_sha256=digest(table))
     out = ROOT / 'dist'
     out.mkdir(exist_ok=True)
     for name, data in [('firmware.bin', radio), ('updater.bin', updater), ('partitions.bin', table)]:

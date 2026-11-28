@@ -23,6 +23,8 @@
 #include "web_ui.h"
 #include "ControllerCheck.h"
 #include "FirmwareUpdate.h"
+#include "PanelHardware.h"
+#include "UpdateMaintenance.h"
 #include "FirmwareVersion.h"
 #include "SpotifyDisplay.h"
 #include "RemoteMessages.h"
@@ -155,7 +157,7 @@ const TimingProfile timingProfiles[] = {
 constexpr size_t TIMING_PROFILE_COUNT = sizeof(timingProfiles) / sizeof(timingProfiles[0]);
 const size_t focusedProfiles[] = {13, 16, 17, 18}; // N, Q, R, S.
 constexpr size_t FOCUSED_PROFILE_COUNT = sizeof(focusedProfiles) / sizeof(focusedProfiles[0]);
-const TimingProfile STARTUP_TIMING = {'T', true, 1, GPIO_DRIVE_CAP_3, 2, SIGNALS_DEFAULT};
+const TimingProfile STARTUP_TIMING = {'T', PanelHardware::clockPhase, PanelHardware::latchBlanking, GPIO_DRIVE_CAP_3, PanelHardware::clockDivider, SIGNALS_DEFAULT};
 constexpr uint32_t TIMING_TEST_INTERVAL_MS = 12000;
 TimingProfile timingBeforeSweep = STARTUP_TIMING;
 bool timingSweepActive = false, timingSweepPaused = false;
@@ -388,9 +390,7 @@ void showHardwarePurpleTest() {
 void applyTimingProfile(const TimingProfile& profile) {
   // Temporarily blank both buffers while changing the clock routing and divider.
   panel->setBrightness8(0);
-  const int clockSignal = ESP32_I2S_DEVICE == I2S_NUM_0 ? I2S0O_WS_OUT_IDX : I2S1O_WS_OUT_IDX;
-  gpio_matrix_out(panel->getCfg().gpio.clk, clockSignal, profile.phase, false);
-  getDev()->clkm_conf.clkm_div_num = profile.divider;
+  PanelHardware::clock(*panel, profile.phase, profile.divider);
   runtimeClockPhase = profile.phase;
   panel->setLatBlanking(profile.blanking);
   applySignalDrive(profile.signals);
@@ -788,34 +788,15 @@ void sendPage(const char* page) {
   sendPanelAsset(bytes, size, "text/html; charset=utf-8", music ? "music" : "panel");
 }
 
+bool preparingMaintenance = false;
+
 void setup() {
   Serial.begin(115200);
+  preparingMaintenance = UpdateMaintenance::begin(server);
+  if (preparingMaintenance) return;
   delay(500);
   prepareSpeakerMemory();
-  HUB75_I2S_CFG config(64, 32, 1);
-  config.gpio.r1 = 25;
-  // Correct the green/blue order observed on this Matrix Studio panel.
-  config.gpio.g1 = 27;
-  config.gpio.b1 = 26;
-  config.gpio.r2 = 14;
-  config.gpio.g2 = 13;
-  config.gpio.b2 = 12;
-  config.gpio.a = 23;
-  config.gpio.b = 19;
-  config.gpio.c = 5;
-  config.gpio.d = 17;
-  config.gpio.e = -1;
-  config.gpio.lat = 4;
-  config.gpio.oe = 15;
-  config.gpio.clk = 16;
-  config.driver = HUB75_I2S_CFG::SHIFTREG; // Validated with this panel.
-  config.clkphase = STARTUP_TIMING.phase;
-  // Match DMA refresh calculations to the selected startup output. This version's
-  // classic ESP32 bus driver needs the actual divider override after begin().
-  config.i2sspeed = static_cast<HUB75_I2S_CFG::clk_speed>(40000000 / STARTUP_TIMING.divider);
-  config.latch_blanking = STARTUP_TIMING.blanking;
-  config.double_buff = true;
-  config.setPixelColorDepthBits(PIXEL_COLOR_DEPTH_BITS);
+  const auto config = PanelHardware::config();
   panel = new MatrixPanel_I2S_DMA(config);
   if (!panel->begin()) {
     Serial.println("Panel initialization failed. Check DMA memory and library installation.");
@@ -861,7 +842,7 @@ void setup() {
 
   const char* headers[] = {"X-Matrix-Control", "Accept-Encoding", "Origin"};
   server.collectHeaders(headers, 3);
-  registerFirmwareUpdate(server);
+  registerFirmwareUpdate(server, *panel);
   RemoteMessages::begin(server,settings);
   const auto panelTools = []() { sendPage(WEB_UI); };
   server.on("/", HTTP_GET, []() { sendPage(wifiSetupVisible() ? WEB_UI : MUSIC_UI); });
@@ -986,6 +967,7 @@ void pollModeButton() {
 }
 
 void loop() {
+  if (preparingMaintenance) { UpdateMaintenance::tick(); return; }
   if (Serial.available()) {
     const char command = Serial.read();
     if (command == 'T') { stopTimingSweep(); showHardwareColorTest(); }
@@ -1031,18 +1013,18 @@ void loop() {
   updateWiFi();
   updateWiFiScan();
   updateBluetoothSpeaker();
-  const char* updatePin=firmwarePairingCode();
-  if (const char* code = updatePin?updatePin:RemoteMessages::pairingCode()) {
+  if (drawFirmwareScreen()) { delay(1); return; }
+  if (const char* code = RemoteMessages::pairingCode()) {
     static uint32_t lastDraw = 0;
     if (millis() - lastDraw >= 200) {
       lastDraw = millis();
       panel->fillScreen(0);
       panel->setFont(&TomThumb);
       panel->setTextSize(1);
-      setupLine(updatePin?"CODE MAJ":"APPAREIL", 1, panel->color565(70, 195, 230));
-      if(!updatePin)setupLine(RemoteMessages::fingerprint(),9,panel->color565(255,175,85));
+      setupLine("APPAREIL", 1, panel->color565(70, 195, 230));
+      setupLine(RemoteMessages::fingerprint(),9,panel->color565(255,175,85));
       panel->setFont(nullptr);
-      setupLine(code, updatePin?16:20, panel->color565(255, 240, 200));
+      setupLine(code, 20, panel->color565(255, 240, 200));
       panel->flipDMABuffer();
     }
     delay(1);

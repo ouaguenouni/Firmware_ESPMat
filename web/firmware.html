@@ -1,100 +1,116 @@
 <!doctype html>
-<html lang="fr">
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Mise à jour de la matrice</title>
+<html lang="fr"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mise à jour · Radio Acacias</title>
 <style>
-*{box-sizing:border-box}body{max-width:38rem;margin:8vh auto;padding:0 1.3rem;background:#f5efe3;color:#30281f;font:1rem/1.55 system-ui,sans-serif}h1{font:2.3rem/1.1 Georgia,serif;margin:.7em 0}a{color:#794124}button,input{font:inherit;padding:.6rem .9rem;border:1px solid #806e5c;border-radius:.35rem}button{color:#fff;background:#533a2d;cursor:pointer}button:disabled{opacity:.55}input{width:8rem;margin-right:.4rem}progress{width:100%}[hidden]{display:none}
-</style>
-<main>
-<a href="/panel">← Panneau de la matrice</a>
+:root{color-scheme:dark;--paper:#ecebd1;--dim:#bfc2a4;--line:#595e4a;--olive:#24281f;font:16px/1.5 "DM Sans",system-ui,sans-serif;color:var(--paper);background:var(--olive)}
+*{box-sizing:border-box}body{margin:0}main{max-width:38rem;margin:auto;padding:clamp(1rem,5vw,2rem) 1.15rem 2rem}
+header,footer,.actions,.reading{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}header{justify-content:space-between;padding-bottom:.8rem;border-bottom:1px solid var(--line)}
+h1{font:500 clamp(2.1rem,7vw,3.2rem)/1 Baskerville,Georgia,serif;letter-spacing:-.045em;margin:1.35rem 0 .95rem}
+a{color:var(--dim);text-underline-offset:.18em}header b{font:600 1.1rem Georgia,serif}
+figure{padding:clamp(5px,1.5vw,9px);margin:0;background:#414536;border:1px solid #636752;border-radius:.85rem;box-shadow:inset 0 0 0 2px #2c3025}
+figure img{display:block;width:100%;height:auto;aspect-ratio:2;image-rendering:pixelated;border-radius:.35rem}
+p{margin:.7rem 0}#installed,.reading{font: .92rem/1.5 "IBM Plex Mono",ui-monospace,monospace;color:var(--dim)}
+button,input{font:inherit;min-height:44px;padding:.52rem .85rem;border:1px solid var(--line);border-radius:.3rem}
+button{background:var(--paper);color:#2c3025;font-weight:650;cursor:pointer}button:disabled{opacity:.55;cursor:default}
+button.secondary{background:transparent;color:var(--dim)}input{width:8.5rem;background:#1c2119;color:var(--paper);letter-spacing:.2em}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid #e5cb84;outline-offset:3px}progress{accent-color:#d0d39f;flex:1}#percent{min-width:3em;text-align:right}
+footer{margin-top:1.4rem;padding-top:.7rem;border-top:1px solid var(--line);font-size:.9rem}#message:empty{display:none}[hidden]{display:none!important}
+</style></head>
+<body><main>
+<header><b>Radio Acacias</b><a href="/panel">Retour au panneau</a></header>
 <h1>Mise à jour du firmware</h1>
+<figure><img src="/firmware/mire.png" alt="Mire rétro à quatre cadrans, Please Stand By." width="64" height="32"></figure>
 <p id="installed">Lecture de la version installée…</p>
 <p id="message" role="status" aria-live="polite"></p>
-<button id="check">Rechercher une version sur GitHub</button>
+<div class="reading" id="reading" hidden><progress id="progress" aria-label="Téléchargement" max="100"></progress><span id="percent"></span></div>
+<div class="actions"><button id="check">Rechercher une version sur GitHub</button>
 <button id="pair" hidden>Afficher le code sur la matrice</button>
-<form id="confirm" hidden>
-  <p><label for="code">Code à six chiffres affiché sur la matrice</label></p>
-  <input id="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="off">
-  <button>Installer</button>
-</form>
-<progress id="progress" max="100" hidden></progress>
-<p><a href="https://github.com/ouaguenouni/Firmware_ESPMat/releases" target="_blank" rel="noopener">Voir les versions sur GitHub</a></p>
+<button id="retry" hidden>Terminer l’installation de la mire</button>
+<button id="preview" class="secondary">Voir la mire sur la matrice · 5 s</button></div>
+<form id="confirm" hidden><p><label for="code">Six chiffres affichés sur la matrice</label></p>
+<input id="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="off"> <button>Installer</button></form>
+<footer><a href="https://github.com/ouaguenouni/Firmware_ESPMat/releases" target="_blank" rel="noopener">Versions sur GitHub</a></footer>
 </main>
 <script>
-const byId = id => document.getElementById(id);
-const check = byId('check'), pair = byId('pair'), form = byId('confirm'), bar = byId('progress');
-const say = text => { byId('message').textContent = text; };
-const state = async () => {
-  const res = await fetch('/api/firmware', {cache:'no-store'});
-  if (!res.ok) throw Error('La matrice est momentanément inaccessible.');
+const byId=id=>document.getElementById(id);
+const check=byId('check'), pair=byId('pair'), retry=byId('retry'), form=byId('confirm'), preview=byId('preview');
+const say=text=>{byId('message').textContent=text;};
+let installed='', latest='', themeOnly=false;
+async function state(){
+  const res=await fetch('/api/firmware',{cache:'no-store'});
+  if(!res.ok)throw Error('La matrice est momentanément inaccessible.');
   return res.json();
-};
-const versionNumber = text => {
-  if (!/^(0|[1-9]\d{0,2})\.(0|[1-9]\d{0,2})\.(0|[1-9]\d{0,2})$/.test(text)) throw Error('Numéro de version inattendu.');
-  return text.split('.').reduce((n, part) => n * 1000 + Number(part), 0);
-};
-let installed, latest;
-async function post(path, data) {
-  const res = await fetch('/api/firmware/'+path, {method:'POST', headers:{'X-Matrix-Control':'1'}, body:new URLSearchParams(data)});
-  const text = await res.text();
-  if (!res.ok) throw Error(text);
-  return text;
 }
-async function initialise() {
-  const current = await state();
-  installed = current.version;
-  byId('installed').textContent = 'Version installée · v'+installed;
-  if (current.error) say(current.error);
+async function post(path,fields){
+  const res=await fetch('/api/firmware/'+path,{method:'POST',headers:{'X-Matrix-Control':'1'},body:new URLSearchParams(fields)});
+  const text=await res.text();if(!res.ok)throw Error(text);return text;
 }
-check.onclick = async () => {
-  check.disabled = true; pair.hidden = form.hidden = true;
-  try {
-    await initialise();
-    const res = await fetch('https://api.github.com/repos/ouaguenouni/Firmware_ESPMat/releases/latest', {cache:'no-store'});
-    if (res.status === 404) throw Error('Aucune version stable publiée pour le moment.');
-    if (!res.ok) throw Error('GitHub est momentanément indisponible. Réessaie dans quelques minutes.');
-    const release = await res.json();
-    if (!release.tag_name?.startsWith('v') || release.draft || release.prerelease) throw Error('Version stable introuvable.');
-    latest = release.tag_name.slice(1);
-    if (versionNumber(latest) <= versionNumber(installed)) { say('Ta matrice est à jour.'); return; }
-    if (!['manifest.json','firmware.bin'].every(name => release.assets.some(file => file.name === name))) throw Error('Les fichiers de cette version sont encore en cours de publication.');
-    say('La version v'+latest+' est disponible. Laisse la matrice alimentée pendant l’installation.');
-    pair.hidden = false;
-  } catch (e) { say(e.message); }
-  finally { check.disabled = false; }
+function showRadio(current){
+  installed=current.version;byId('installed').textContent='Version installée · v'+installed;
+  retry.hidden=!current.themeError;byId('reading').hidden=true;
+  if(current.error || current.themeError)say(current.error||current.themeError);
+}
+function showTransfer(current){
+  byId('reading').hidden=!current.meter && current.meter!==undefined;
+  const percent=Math.min(100,Math.max(0,Number(current.percent)||0));
+  byId('progress').value=percent;byId('percent').textContent=percent+' %';say(current.message);
+}
+const versionNumber=text=>{
+  if(!/^(0|[1-9]\d{0,2})\.(0|[1-9]\d{0,2})\.(0|[1-9]\d{0,2})$/.test(text))throw Error('Numéro de version inattendu.');
+  return text.split('.').reduce((n,part)=>n*1000+Number(part),0);
 };
-pair.onclick = async () => {
-  try { say(await post('code', {version:latest})); form.hidden = false; byId('code').focus(); }
-  catch (e) { say(e.message); }
+check.onclick=async()=>{
+  check.disabled=true;pair.hidden=form.hidden=true;
+  try{
+    const current=await state();
+    if(current.mode==='updater'){await observe(current);return;}
+    showRadio(current);
+    const res=await fetch('https://api.github.com/repos/ouaguenouni/Firmware_ESPMat/releases/latest',{cache:'no-store'});
+    if(res.status===404)throw Error('Aucune version stable publiée pour le moment.');
+    if(!res.ok)throw Error('GitHub est momentanément indisponible.');
+    const release=await res.json();
+    if(!release.tag_name?.startsWith('v') || release.draft || release.prerelease)throw Error('Version stable introuvable.');
+    latest=release.tag_name.slice(1);
+    if(versionNumber(latest)<=versionNumber(installed)){say(current.themeError || 'Ta matrice est à jour.');return;}
+    if(!['manifest.json','firmware.bin','updater.bin'].every(name=>release.assets.some(file=>file.name===name)))throw Error('Publication encore en cours sur GitHub.');
+    say('La version v'+latest+' est disponible. Laisse la matrice alimentée pendant l’installation.');pair.hidden=false;
+  }catch(e){say(e.message);}finally{check.disabled=false;}
 };
-async function follow() {
-  for (let n=0; n<240; n++) {
-    await new Promise(resolve => setTimeout(resolve, 2500));
-    try {
-      const current = await state();
-      if (current.mode === 'updater') {
-        say(current.message); bar.hidden = false; bar.value = current.percent || 0;
-      } else if (current.version === latest || current.error) {
-        bar.hidden = true; await initialise(); check.hidden = false;
-        say(current.error || 'Mise à jour terminée. La matrice utilise la version v'+current.version+'.');
-        return;
+async function challenge(onlyTheme){
+  try{
+    say(await post('code',onlyTheme?{version:installed,kind:'mire'}:{version:latest}));
+    themeOnly=onlyTheme;form.hidden=false;byId('code').value='';byId('code').focus();
+  }catch(e){say(e.message);}
+}
+pair.onclick=()=>challenge(false);retry.onclick=()=>challenge(true);
+preview.onclick=async()=>{try{say(await post('preview',{}));}catch(e){say(e.message);}};
+function hideControls(){check.hidden=pair.hidden=retry.hidden=preview.hidden=form.hidden=true;}
+async function follow(alreadyUpdating=false){
+  for(let n=0;n<240;n++){
+    await new Promise(resolve=>setTimeout(resolve,2500));
+    try{
+      const current=await state();
+      if(current.mode==='updater'){showTransfer(current);continue;}
+      if(alreadyUpdating || current.error || current.themeError || (!themeOnly && current.version===latest) || (themeOnly && !current.themeError)){
+        check.hidden=preview.hidden=false;showRadio(current);
+        say(current.error || current.themeError || (themeOnly?'La mire est prête.':'Mise à jour terminée · v'+current.version));return;
       }
-    } catch (_) { /* The ESP32 disconnects briefly at each reboot. */ }
+    }catch{/* The ESP32 disconnects while rebooting. */}
   }
   say('Rouvre cette page pour vérifier l’état de la matrice.');
 }
-form.onsubmit = async event => {
-  event.preventDefault();
-  const submit = form.querySelector('button');
-  submit.disabled = true;
-  try {
-    say(await post('install', {code:byId('code').value}));
-    check.hidden = pair.hidden = form.hidden = true;
+async function observe(current){
+  if(current.mode==='radio'){showRadio(current);return;}
+  hideControls();showTransfer(current);await follow(true);
+}
+form.onsubmit=async event=>{
+  event.preventDefault();const submit=form.querySelector('button');submit.disabled=true;
+  try{
+    say(await post('install',{code:byId('code').value}));byId('code').value='';
+    hideControls();
     await follow();
-  } catch (e) { say(e.message); }
-  finally { submit.disabled = false; }
+  }catch(e){say(e.message);}finally{submit.disabled=false;}
 };
-initialise().catch(e => say(e.message));
-</script>
-</html>
+state().then(observe).catch(e=>say(e.message));
+</script></body></html>
