@@ -1,0 +1,11 @@
+.pio/
+.vscode/
+node_modules/
+__pycache__/
+*.pyc
+.DS_Store
+config.conf
+include/local_config.h
+include/web_ui.h
+web/preview.html
+dist/

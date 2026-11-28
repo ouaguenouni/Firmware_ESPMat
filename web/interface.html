@@ -1,0 +1,414 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Matrix Studio</title>
+<style>
+:root{font-family:system-ui,-apple-system,sans-serif;color:#e9edf4;background:#0d1017;font-size:14px;--border:#303746;--muted:#9aa6b9;--accent:#9bbcff}
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0}main{max-width:1080px;margin:auto;padding:26px 22px 44px}header,.logo,.row,.caps{display:flex;align-items:center;gap:12px}header{justify-content:space-between;margin-bottom:24px}.mark{color:var(--accent);font-size:24px}h1{font-size:21px;margin:0}p{line-height:1.6}.lead{font-size:30px;letter-spacing:-1px;margin:0 0 8px}.kicker{color:var(--accent);font-size:11px;text-transform:uppercase;letter-spacing:2px}.sub,.muted,footer{color:var(--muted)}.sub{margin:0 0 24px}.muted,footer{font-size:12px}.badge{font-size:12px;border:1px solid var(--border);border-radius:20px;padding:8px 12px}.layout{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:20px;align-items:start}.card{background:#151a24;border:1px solid var(--border);border-radius:14px;padding:20px}.stage{position:sticky;top:20px}.preview{padding:16px;background:#06080c;border:1px solid #272e3c;border-radius:10px;margin:16px 0 20px}.preview canvas{display:block;width:100%;aspect-ratio:2;height:auto;image-rendering:pixelated;touch-action:none;cursor:crosshair}.caps{justify-content:space-between;text-transform:uppercase;font-size:10px;letter-spacing:1px;color:var(--muted)}label{display:block;margin:15px 0 6px;font-weight:500;font-size:12px}input:not([type=color]):not([type=range]):not([type=checkbox]),textarea,select{width:100%;font:inherit;background:#0e131c;color:#e9edf4;border:1px solid var(--border);border-radius:7px;padding:10px;min-width:0}textarea{min-height:88px;resize:vertical}input[type=color]{width:100%;height:40px;background:#0e131c;border:1px solid var(--border);border-radius:7px}input[type=range]{width:100%;accent-color:var(--accent)}button{font:inherit;color:#e9edf4;border:1px solid var(--border);background:#202838;border-radius:7px;padding:10px 12px;cursor:pointer}button:hover{background:#2a354a}button:disabled{opacity:.5;cursor:wait}.primary,.tab[aria-selected=true]{background:#9bbcff;color:#111a2b;border-color:#9bbcff}.primary:hover{background:#b9cfff}.row>*{flex:1;min-width:0}.wide{width:100%}.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:20px}#tab-studio{grid-column:1/-1}.tab{font-size:12px;padding:9px 4px}.pane[hidden]{display:none}.message{font-size:12px;min-height:24px;margin:12px 0;line-height:1.5}.success{color:#a6d9be}.error,[data-state=error]{color:#ffaaaa}[data-state=stale]{color:#ffcd84}.connection{margin-top:20px}summary{cursor:pointer;font-weight:500}details[open] summary{margin-bottom:12px}.hint{background:#0e131c;padding:10px;border-radius:8px}a{color:var(--accent);overflow-wrap:anywhere}.selected{border-color:var(--accent);background:#2a354a}footer{margin-top:20px}.appearance{border-top:1px solid var(--border);margin-top:18px;padding-top:4px}.appearance .row{align-items:flex-end}.appearance select{font-size:12px}button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:3px}@media(max-width:730px){main{padding:18px 14px}.layout{grid-template-columns:1fr}.stage{position:static}.card{padding:16px}.lead{font-size:26px}.preview{padding:10px}.appearance .row{flex-wrap:wrap}.appearance .row>div{flex-basis:100px}}
+.connection{margin:0 0 20px}.wifiActions{margin-top:15px}#wifiScanStatus:empty{display:none}
+#tab-music{display:grid;place-items:center;text-decoration:none;border:1px solid var(--border);border-radius:7px}
+</style>
+</head>
+<body><main>
+<header><div class="logo"><span class="mark" aria-hidden="true">▦</span><h1>Matrix Studio</h1></div><span class="badge" id="connectionBadge">Connecting…</span></header>
+<p class="kicker">Your display</p><p class="lead">Small display. Clear information.</p><p class="sub">Clock, weather, and the channel keep running on the panel after this page is closed.</p>
+<details class="card connection" id="wifiDetails"><summary>Wi-Fi connection</summary>
+<p id="networkInfo" class="hint">Checking the display…</p>
+<form id="wifiForm">
+<div class="row"><div><label for="ssid">Available Wi-Fi networks (2.4 GHz)</label><select id="ssid" name="ssid" required><option value="" disabled selected>Scan to find nearby networks</option></select></div><div><label for="wifiPassword">Wi-Fi password</label><input id="wifiPassword" name="password" type="password" minlength="8" maxlength="63" autocomplete="new-password" disabled></div></div>
+<p id="wifiSecurity" class="muted">Choose your network from the list detected by the display.</p>
+<div class="row wifiActions"><button type="button" id="scanWiFi">Scan again</button><button type="submit" id="saveWiFi" class="primary" disabled>Save and connect</button></div>
+<p id="wifiScanStatus" class="muted" role="status" aria-live="polite"></p>
+<p class="muted">Your password is saved on the display. If joining fails, this setup network stays available so you can try again.</p>
+<div id="wifiMessage" class="message" role="status" aria-live="polite"></div>
+</form>
+</details>
+<div class="layout">
+<section class="card stage" aria-label="Display preview">
+<div class="caps"><span>Preview</span><span>2,048 pixels · RGB</span></div>
+<div class="preview"><canvas id="canvas" width="64" height="32" aria-label="64 by 32 pixel preview"></canvas></div>
+<details id="simulation" hidden><summary>Décors et simulation de l’abribus</summary>
+<div id="decors"><label for="streetDesign">Décor de l’abribus</label><div class="row"><select id="streetDesign"><option value="0">Abribus d’Acacias · original</option><option value="1">Jetée des corsaires</option><option value="2">Verger des lucioles</option><option value="3">Col des neiges</option><option value="4">Forges de cuivre</option><option value="5">Donjon de garde</option><option value="6">Boulevard néon</option><option value="7">Marché aux lanternes</option></select>
+<button id="designLive" type="button">Enregistrer en direct</button></div></div>
+<form id="simForm"><div class="row"><div><label for="simMoment">Moment de la journée</label><select id="simMoment"><option value="">Heure libre</option><option value="1">Aurore</option><option value="2">Matin</option><option value="3">Midi solaire</option><option value="4">Après-midi</option><option value="5">Crépuscule</option><option value="0">Nuit</option></select></div>
+<div><label for="simTime">Heure de Paris</label><input id="simTime" type="time" value="12:00" step="60" required></div></div>
+<label for="simWeather">Météo simulée</label><select id="simWeather"><option value="live">Météo de l’arrêt</option><option value="0">Ciel dégagé</option><option value="2">Éclaircies</option><option value="3">Ciel couvert</option><option value="45">Brouillard</option><option value="61">Pluie</option><option value="73">Neige</option><option value="95">Orage</option></select>
+<div class="row"><div><label for="sim11">11 · attente en min</label><input id="sim11" type="number" min="0" max="4320" value="4" required></div><div><label for="simC1">C1 · attente en min</label><input id="simC1" type="number" min="0" max="4320" value="9" required></div></div>
+<div class="row"><button class="primary" id="simApply" type="submit">Simuler sur la matrice</button><button id="simLive" type="button" hidden>Retour au direct</button></div>
+<p id="simState" class="muted" role="status"></p></form></details>
+<div class="row" id="editorActions"><button class="primary" id="send">Send to display</button><button id="clear">Clear</button></div>
+<div class="message" id="message" role="status" aria-live="polite">Edits stay in the preview until you send them.</div>
+<label for="brightness">Panel brightness <span class="muted" id="brightnessValue">12%</span></label>
+<input type="range" id="brightness" min="0" max="255" value="30">
+<p><a href="/firmware">Mettre à jour le firmware</a></p>
+<label for="orientation">Orientation de l’écran</label>
+<select id="orientation" disabled><option value="0">0° · Standard</option><option value="180">180° · Écran retourné</option></select>
+<p class="muted">Changer le sens redémarre la matrice. Renvoie ensuite les images fixes depuis l’éditeur.</p>
+<p class="muted">Brightness changes apply directly to the panel.</p><div class="appearance"><label for="globalTheme">Global display palette</label><select id="globalTheme"><option value="classic">Classic</option><option value="amber">Amber</option><option value="neon">Neon</option><option value="ocean">Ocean</option><option value="mint">Mint</option><option value="sunset">Sunset</option></select><p class="muted">Applies to Clock, Weather, and YouTube when they follow global. Saved on the ESP32.</p></div>
+</section>
+<section class="card" aria-label="Canvas tools">
+<div class="tabs" role="tablist" aria-label="Content type"><button class="tab" role="tab" id="tab-text" aria-controls="pane-text" aria-selected="true" data-tab="text">Text</button><button class="tab" role="tab" id="tab-image" aria-controls="pane-image" aria-selected="false" data-tab="image">Image</button><button class="tab" role="tab" id="tab-draw" aria-controls="pane-draw" aria-selected="false" data-tab="draw">Draw</button><button class="tab" role="tab" id="tab-weather" aria-controls="pane-weather" aria-selected="false" data-tab="weather">Weather</button><button class="tab" role="tab" id="tab-clock" aria-controls="pane-clock" aria-selected="false" data-tab="clock">Clock</button><button class="tab" role="tab" id="tab-youtube" aria-controls="pane-youtube" aria-selected="false" data-tab="youtube">YouTube</button><button class="tab" role="tab" id="tab-studio" aria-controls="pane-studio" aria-selected="false" data-tab="studio">For Inge</button><a class="tab" id="tab-music" href="/music">Music remote ↗</a></div>
+<div class="pane" id="pane-studio" role="tabpanel" aria-labelledby="tab-studio" hidden>
+<p class="kicker">Inge / After Hours</p><p>Architecture, music, and a little birthday magic. Everything runs on the panel.</p>
+<p><a href="/music">Open music and speakers</a></p>
+<label for="giftPreview">Preview artwork</label><select id="giftPreview"><option value="-1">Current clock face</option><option value="0">Skyline / wireframe</option><option value="6">Le dernier 11 · Kenney Cube Pets</option><option value="2">Birthday sequence</option><option value="3">Personal message</option></select>
+<div class="row" style="margin-top:12px"><button id="giftNightBus" title="Afficher l’horloge, le prochain 11 à Acacias et la Corol C1 à Glaïeuls">Le dernier 11</button><button id="giftArt">Show artwork</button><button id="giftSurprise">Surprise me</button></div>
+<p class="muted">Hold BOOT for a surprise. A short press switches modes.</p>
+<p id="giftStatus" class="muted" role="status">Loading saved gift settings…</p>
+<form id="giftForm">
+<label for="giftName">Made for</label><input id="giftName" maxlength="32" value="Inge" required>
+<label for="giftMessage">Birthday message</label><input id="giftMessage" maxlength="120" value="ADHD future millionaire" required>
+<div class="row"><div><label for="giftBirthday">Birthday (MM-DD)</label><input id="giftBirthday" value="10-09" placeholder="10-09" pattern="[0-9]{2}-[0-9]{2}"></div><div><label for="giftBirthYear">Birth year</label><input id="giftBirthYear" type="number" min="1900" max="2100" value="1994" required></div></div>
+<p class="muted">Plays once on the birthday after network time is set, outside night hours. Clear the date to disable.</p>
+<button type="button" id="giftBirthdayPlay" class="wide">Play birthday sequence now</button>
+<label for="giftSurprises">Surprises / inside jokes — one per line</label><textarea id="giftSurprises" maxlength="480">ONE MORE TRACK
+BUILD SOMETHING BEAUTIFUL
+YOUR IDEAS DESERVE TO EXIST</textarea>
+<label><input type="checkbox" id="giftStudio"> Studio rotation</label>
+<label for="giftSeconds">Seconds per screen</label><input id="giftSeconds" type="number" min="5" max="120" value="15" required>
+<p class="muted">Clock → art → weather → art → YouTube → art. YouTube is skipped until a key is configured. Choosing a mode manually stops rotation.</p>
+<button type="button" id="giftStart" class="wide">Start studio rotation</button>
+<label for="giftFocusMinutes">Focus timer — minutes</label><input id="giftFocusMinutes" type="number" min="1" max="180" value="25" required>
+<div class="row" style="margin-top:12px"><button type="button" id="giftFocusStart">Start focus</button><button type="button" id="giftFocusPause">Pause</button><button type="button" id="giftFocusResume">Resume</button></div>
+<p class="muted">A quiet countdown, then a breathing break. Timers do not resume after power loss.</p>
+<label><input type="checkbox" id="giftNight"> Automatic night dimming</label>
+<div class="row"><div><label for="giftNightStart">From</label><input id="giftNightStart" type="time" value="22:00" required></div><div><label for="giftNightEnd">Until</label><input id="giftNightEnd" type="time" value="08:00" required></div></div>
+<label for="giftNightDim">Night brightness (0 turns the LEDs off)</label><input id="giftNightDim" type="number" min="0" max="30" value="8" required>
+<p class="muted">Uses French time. BOOT wakes the display for one minute. Your daytime brightness stays unchanged.</p>
+<button class="primary wide" type="submit" style="margin-top:14px">Save gift settings</button>
+</form>
+<button class="wide" id="giftDismiss" style="margin-top:12px">End artwork / surprise / timer</button>
+</div>
+<div class="pane" id="pane-text" role="tabpanel" aria-labelledby="tab-text">
+<label for="text">Message</label><textarea id="text" maxlength="500">Hello!</textarea>
+<div class="row"><div><label for="textColor">Text colour</label><input id="textColor" type="color" value="#ffffff"></div><div><label for="background">Background</label><input id="background" type="color" value="#000000"></div></div>
+<div class="row"><div><label for="fontSize">Size in pixels</label><input id="fontSize" type="number" value="10" min="6" max="32"></div><div><label for="align">Alignment</label><select id="align"><option value="center">Centre</option><option value="left">Left</option><option value="right">Right</option></select></div></div>
+<label for="font">Font</label><select id="font"><option value="monospace">Monospace</option><option value="sans-serif">Sans serif</option><option value="serif">Serif</option></select>
+<label for="sharpText"><input id="sharpText" type="checkbox" checked style="width:auto"> Sharp text pixels</label>
+<p class="muted">Solid colour pixels for clearer letters. Uncheck for smooth edges.</p>
+<button id="scroll" class="wide" style="margin-top:18px">Start scrolling on panel</button>
+<p class="muted">Scrolling streams from this page. Keep it open and visible; stopping leaves the last frame on the panel.</p>
+</div>
+<div class="pane" id="pane-image" role="tabpanel" aria-labelledby="tab-image" hidden>
+<label for="imageFile">Choose an image</label><input type="file" id="imageFile" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp">
+<label for="fit">Fit to display</label><select id="fit"><option value="contain">Fit whole image</option><option value="cover">Fill and crop</option><option value="stretch">Stretch</option></select>
+<label for="smoothing">Resizing</label><select id="smoothing"><option value="smooth">Smooth for photos</option><option value="pixel">Sharp for pixel art</option></select>
+<p class="muted">PNG, JPEG, WebP, BMP and animated GIF. Images are resized here before sending. Keep this page visible during GIF playback.</p>
+<button id="imageGifPlay" class="wide" hidden>Play GIF on panel</button>
+<button id="pattern" class="wide">Preview a colour test</button>
+<button id="purplePattern" class="wide" style="margin-top:10px">Preview a purple test</button>
+</div>
+<div class="pane" id="pane-draw" role="tabpanel" aria-labelledby="tab-draw" hidden>
+<p>Draw directly on the preview with your finger or mouse.</p><label for="brush">Brush colour</label><input id="brush" type="color" value="#ffb267">
+<div class="row" style="margin-top:18px"><button id="pencil" class="selected">Pencil</button><button id="eraser">Eraser</button></div>
+<p class="muted">Choose “Send to display” when your drawing is ready.</p>
+</div>
+<div class="pane" id="pane-weather" role="tabpanel" aria-labelledby="tab-weather" hidden><div class="appearance"><div class="row"><div><label for="weatherTheme">Palette</label><select id="weatherTheme"><option value="global">Follow global</option><option value="classic">Classic</option><option value="amber">Amber</option><option value="neon">Neon</option><option value="ocean">Ocean</option><option value="mint">Mint</option><option value="sunset">Sunset</option></select></div><div><label for="weatherLayout">Layout</label><select id="weatherLayout"><option value="icon">Icon and temperature</option><option value="detail">Compact detail</option></select></div></div><label for="weatherMotion">Animation</label><select id="weatherMotion"><option value="subtle">Subtle</option><option value="full">Full</option><option value="off">Off</option></select></div>
+<p>The panel asks the network where it is, then keeps a moving weather card. Rain, snow, and the sun animate on the LEDs.</p>
+<button id="weatherLocate" class="wide">Use my location</button>
+<form id="weatherSearch">
+<label for="weatherCity">Or search for a city</label>
+<div class="row"><input id="weatherCity" type="search" maxlength="80" placeholder="City name"><button type="submit">Search</button></div>
+</form>
+<p id="weatherStatus" class="muted" role="status">Saved on the ESP32. It refreshes about every 10 minutes with this page closed.</p>
+<button id="weatherRefresh" class="wide">Refresh weather</button>
+<button id="weatherPlay" class="wide" style="margin-top:12px">Show weather on panel</button>
+</div>
+<div class="pane" id="pane-clock" role="tabpanel" aria-labelledby="tab-clock" hidden><div class="appearance"><div class="row"><div><label for="clockTheme">Palette</label><select id="clockTheme"><option value="global">Follow global</option><option value="classic">Classic</option><option value="amber">Amber</option><option value="neon">Neon</option><option value="ocean">Ocean</option><option value="mint">Mint</option><option value="sunset">Sunset</option></select></div><div><label for="clockLayout">Layout</label><select id="clockLayout"><option value="large">Large digits</option><option value="date">Time and date</option><option value="night_bus">Le dernier 11</option></select></div></div><label for="clockMotion">Animation</label><select id="clockMotion"><option value="subtle">Subtle</option><option value="full">Full</option><option value="off">Off</option></select></div>
+<p class="muted">French network time. Palette, layout, and animation are independent. The clock keeps running with this page closed.</p>
+<div id="acaciasDetails" hidden><p id="acaciasStatus" class="muted"></p><p id="corolStatus" class="muted"></p><p class="muted"><a href="https://www.reseau-stan.com/se-deplacer/horaires-en-temps-reel" target="_blank" rel="noopener">Horaires Stan</a> · <a href="https://open-meteo.com/" target="_blank" rel="noopener">Météo par Open-Meteo</a></p></div>
+<button id="clockPlay" class="wide" style="margin-top:12px">Show clock on panel</button>
+</div>
+<div class="pane" id="pane-youtube" role="tabpanel" aria-labelledby="tab-youtube" hidden><div class="appearance"><div class="row"><div><label for="youtubeTheme">Palette</label><select id="youtubeTheme"><option value="global">Follow global</option><option value="classic">Classic</option><option value="amber">Amber</option><option value="neon">Neon</option><option value="ocean">Ocean</option><option value="mint">Mint</option><option value="sunset">Sunset</option></select></div><div><label for="youtubeLayout">Layout</label><select id="youtubeLayout"><option value="rotate">Rotating statistics</option><option value="subscribers">Subscriber focus</option></select></div></div><label for="youtubeMotion">Animation</label><select id="youtubeMotion"><option value="subtle">Subtle</option><option value="full">Full</option><option value="off">Off</option></select></div>
+<p>Cosmic Hippo Sounds. The panel cycles subscribers, total views, and video count.</p>
+<ol>
+<li>In Google Cloud Console, create a project.</li>
+<li>Enable <strong>YouTube Data API v3</strong>.</li>
+<li>Create an API key and paste it below.</li>
+</ol>
+<p class="muted">Enable access to YouTube Data API v3. The panel calls Google directly, so browser referrer restrictions are incompatible. The key is stored on the ESP32, not in this project.</p>
+<label for="youtubeKey">YouTube Data API key</label>
+<input id="youtubeKey" type="password" autocomplete="off" spellcheck="false">
+<button id="youtubeSave" class="wide" style="margin-top:10px">Save key on the panel</button>
+<p id="youtubeStatus" class="muted" role="status">Statistics refresh every 10 minutes; the rotating layout changes card every 5 seconds.</p>
+<button id="youtubeRefresh" class="wide">Refresh statistics</button>
+<button id="youtubePlay" class="wide" style="margin-top:12px">Show channel on panel</button>
+</div>
+</section>
+</div>
+
+<footer>Text, images, and GIFs still stream from this page. Clock, weather, and YouTube do not.</footer>
+</main><script>
+/*__CODEC__*/
+/*__GIF__*/
+/*__INFO__*/
+/*__REQUEST__*/
+const canvas = $('canvas'), ctx = canvas.getContext('2d', {willReadFrequently:true});
+const textMask = document.createElement('canvas'); textMask.width=64; textMask.height=32;
+const textCtx = textMask.getContext('2d', {willReadFrequently:true});
+let tab = 'text', loadedImage = null, imageGeneration = 0, erasing = false, drawing = false;
+let scrolling = false, scrollOffset = 64, streamTimer = null, busy = false, streamGeneration = 0;
+let lastStatus = null, initialized = false, wifiWasEdited = false, statusRefreshing = false;
+let wifiScanBusy = false, wifiScanLoaded = false, wifiAttemptPending = false;
+const openStreetControls=['#simulation','#decors'].includes(location.hash);
+const requestedTab = openStreetControls?'clock':location.pathname==='/inge'?'studio':null;
+if(openStreetControls)$('simulation').open=true;
+function message(text, error = false) { $('message').textContent = text; $('message').className = 'message ' + (error ? 'error' : 'success'); }
+function background(colour = '#000000') { ctx.fillStyle = colour; ctx.fillRect(0,0,64,32); }
+function size() { return Math.max(6,Math.min(32,Number($('fontSize').value) || 10)); }
+function textStyle() {
+  textCtx.clearRect(0,0,64,32); textCtx.font=`${size()}px ${$('font').value}`;
+  textCtx.textBaseline='middle'; textCtx.fillStyle='#ffffff';
+}
+function compositeText() {
+  const pixels=textCtx.getImageData(0,0,64,32);
+  pixels.data.set(textMaskToRgba(pixels.data,$('textColor').value,$('background').value,$('sharpText').checked));
+  ctx.putImageData(pixels,0,0);
+}
+function renderText() {
+  textStyle(); textCtx.textAlign=$('align').value;
+  const lines=$('text').value.split('\n'), step=size()+1;
+  const x=textCtx.textAlign==='left'?1:textCtx.textAlign==='right'?63:32;
+  lines.forEach((line,i)=>textCtx.fillText(line,x,Math.round(16+(i-(lines.length-1)/2)*step)));
+  compositeText();
+}
+function renderImage() {
+  if(imageGif){gifCurrent=imageGif;renderGifFrame();return;}
+  if(!loadedImage) return;
+  background();ctx.imageSmoothingEnabled=$('smoothing').value==='smooth';
+  const p=imagePlacement(loadedImage.width,loadedImage.height,$('fit').value);
+  ctx.drawImage(loadedImage,p.x,p.y,p.w,p.h);
+}
+function setTab(next) {
+  stopScroll(); tab=next;
+  $('simulation').hidden=next!=='clock' && next!=='studio';
+  $('editorActions').hidden=['clock','weather','youtube','studio'].includes(next);
+  document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.tab===next)));
+  document.querySelectorAll('.pane').forEach(p=>p.hidden=p.id!==`pane-${next}`);
+  if(next==='text')renderText();
+  else if(next==='image')renderImage();
+  else if(next==='weather')renderWeather();
+  else if(next==='clock')renderClock();
+  else if(next==='youtube')renderYoutube();
+  else if(next==='studio')renderGiftPreview();
+}
+function updateSendButton() { $('send').disabled=busy||gifLoading; }
+document.querySelectorAll('[data-tab]').forEach(button=>button.onclick=()=>setTab(button.dataset.tab));
+['text','fontSize','font','textColor','background','align','sharpText'].forEach(id=>$(id).addEventListener('input',()=>{stopScroll();renderText();}));
+['fit','smoothing'].forEach(id=>$(id).onchange=renderImage);
+$('imageFile').onchange=async()=>{
+  const file=$('imageFile').files[0]; if(!file)return;
+  stopScroll();
+  const generation=++imageGeneration;
+  const gifToken=gifGeneration;
+  try {
+    if(file.size>20*1024*1024)throw new Error('Choose an image smaller than 20 MB.');
+    const signature=new TextDecoder().decode(await file.slice(0,6).arrayBuffer());
+    if(signature==='GIF87a'||signature==='GIF89a') {
+      gifLoading=true;updateSendButton();
+      const animation=decodeGIF(await file.arrayBuffer());
+      if(generation!==imageGeneration||gifToken!==gifGeneration||tab!=='image')return;
+      if(loadedImage?.close)loadedImage.close();loadedImage=null;
+      imageGif={animation,owner:'image',name:file.name};gifCurrent=imageGif;gifFrameIndex=0;
+      $('imageGifPlay').hidden=false;$('smoothing').value='pixel';
+      gifLoading=false;startGifPreview();message('GIF ready. Choose “Play GIF on panel” to animate it.');return;
+    }
+    let image;
+    if(typeof createImageBitmap==='function') image=await createImageBitmap(file);
+    else image=await new Promise((resolve,reject)=>{
+      const url=URL.createObjectURL(file), img=new Image();
+      img.onload=()=>{URL.revokeObjectURL(url);resolve(img);};
+      img.onerror=()=>{URL.revokeObjectURL(url);reject(new Error('This image format could not be opened.'));};img.src=url;
+    });
+    if(generation!==imageGeneration||gifToken!==gifGeneration||tab!=='image'){if(image.close)image.close();return;}
+    imageGif=null;$('imageGifPlay').hidden=true;
+    if(loadedImage&&loadedImage.close)loadedImage.close();loadedImage=image;renderImage();
+    message('Image ready. Choose “Send to display”.');
+  }catch(error){if(gifToken===gifGeneration)message(error.message,true);}
+  finally {if(gifToken===gifGeneration){gifLoading=false;updateSendButton();}}
+};
+$('pattern').onclick=()=>{
+  stopScroll();background();
+  ['#ff0000','#00ff00','#0000ff'].forEach((c,i)=>{ctx.fillStyle=c;ctx.fillRect(i*21,0,i===2?22:21,24);});
+  ctx.fillStyle='#ffffff';ctx.font='7px monospace';ctx.textAlign='left';ctx.textBaseline='top';ctx.fillText('RGB TEST',2,25);
+};
+$('purplePattern').onclick=()=>{
+  stopScroll();background();
+  ['#ff0000','#00ff00','#0000ff','#ff00ff','#8000c0','#400060','#b090e0','#ffffff'].forEach((colour,i)=>{
+    ctx.fillStyle=colour;ctx.fillRect(i*8,0,8,32);
+  });
+  message('Left to right: red, green, blue, magenta, purple, dark purple, lavender, white. Send to compare.');
+};
+function paint(event){
+  const r=canvas.getBoundingClientRect();const x=Math.floor((event.clientX-r.left)*64/r.width),y=Math.floor((event.clientY-r.top)*32/r.height);
+  if(x<0||x>=64||y<0||y>=32)return;
+  ctx.fillStyle=erasing?'#000000':$('brush').value;ctx.fillRect(x,y,1,1);
+}
+canvas.onpointerdown=event=>{if(tab!=='draw')return;drawing=true;canvas.setPointerCapture(event.pointerId);paint(event);};
+canvas.onpointermove=event=>{if(drawing)paint(event);};
+canvas.onpointerup=canvas.onpointercancel=()=>drawing=false;
+$('pencil').onclick=()=>{erasing=false;$('pencil').classList.add('selected');$('eraser').classList.remove('selected');};
+$('eraser').onclick=()=>{erasing=true;$('eraser').classList.add('selected');$('pencil').classList.remove('selected');};
+async function sendCanvas(){
+  if(busy)return false;
+  busy=true;updateSendButton();
+  try{
+    const pixels=rgbaTo565(ctx.getImageData(0,0,64,32).data);
+    const form=new FormData();form.append('frame',new Blob([pixels],{type:'application/octet-stream'}),'frame.rgb565');
+    await request('/api/frame',{method:'POST',body:form});
+    return true;
+  }finally{busy=false;updateSendButton();}
+}
+$('send').onclick=async()=>{stopScroll();try{if(await sendCanvas())message('Sent to your display.');}catch(e){message(e.message,true);}};
+$('clear').onclick=()=>{stopScroll();background();message('Preview cleared. Send it to clear the panel.');};
+function stopScroll(){scrolling=false;streamGeneration++;clearTimeout(streamTimer);$('scroll').textContent='Start scrolling on panel';stopGifPlayback();}
+async function streamTick(generation){
+  if(!scrolling||generation!==streamGeneration)return;
+  const started=performance.now();
+  textStyle();textCtx.textAlign='left';
+  const text=$('text').value.replace(/\n/g,' ');
+  textCtx.fillText(text,scrollOffset,16);const width=textCtx.measureText(text).width;
+  compositeText();
+  try{if(await sendCanvas()){if(generation!==streamGeneration)return;scrollOffset-=1;if(scrollOffset < -width)scrollOffset=64;}}
+  catch(e){if(generation===streamGeneration){stopScroll();message(e.message,true);}return;}
+  if(scrolling&&generation===streamGeneration)streamTimer=setTimeout(()=>streamTick(generation),Math.max(0,125-(performance.now()-started)));
+}
+$('scroll').onclick=()=>{if(scrolling){stopScroll();message('Scrolling stopped. The last frame remains on the panel.');return;}
+  if(!$('text').value.trim()){message('Enter a message first.',true);return;}
+  scrolling=true;scrollOffset=64;$('scroll').textContent='Stop scrolling';message('Streaming. Keep this page open and visible.');streamTick(++streamGeneration);};
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&(scrolling||gifRunning||gifLoading)){stopScroll();message('Playback paused because this page was hidden.');}});
+$('brightness').oninput=()=>$('brightnessValue').textContent=Math.round(Number($('brightness').value)/255*100)+'%';
+$('brightness').onchange=async()=>{try{await request('/api/brightness',{method:'POST',body:new URLSearchParams({value:$('brightness').value})});message('Brightness updated.');}catch(e){message(e.message,true);}};
+$('orientation').onchange=async function(){
+  this.disabled=true;
+  try{
+    await request('/api/orientation',{method:'POST',body:new URLSearchParams({degrees:this.value})});
+    message('Orientation enregistrée. La matrice redémarre.');
+  }catch(e){message(e.message,true);}
+};
+function updateWiFiControls() {
+  const selected = $('ssid').selectedOptions[0];
+  const chosen = Boolean($('ssid').value);
+  const secured = selected?.dataset.secure !== 'false';
+  const connecting = wifiAttemptPending || Boolean(lastStatus?.connecting);
+  $('ssid').disabled = wifiScanBusy || connecting;
+  $('scanWiFi').disabled = wifiScanBusy || connecting;
+  $('saveWiFi').disabled = wifiScanBusy || connecting || !chosen;
+  $('saveWiFi').textContent = connecting ? 'Connecting…' : 'Save and connect';
+  $('wifiPassword').disabled = connecting || !chosen || !secured;
+  $('wifiPassword').required = chosen && secured;
+  $('wifiPassword').minLength = secured ? 8 : 0;
+  if (chosen && !secured) $('wifiPassword').value = '';
+  $('wifiSecurity').textContent = !chosen ? 'Choose your network from the list detected by the display.' :
+    secured ? 'Enter the password for the selected network.' : 'This is an open network. No password is needed.';
+}
+function showWiFiNetworks(networks) {
+  const wanted = $('ssid').value || (!wifiWasEdited ? lastStatus?.ssid : '');
+  const placeholder = document.createElement('option');
+  placeholder.value = ''; placeholder.disabled = true; placeholder.selected = true;
+  placeholder.textContent = networks.length ? 'Choose your Wi-Fi network' : 'No networks found';
+  $('ssid').replaceChildren(placeholder);
+  for (const network of networks) {
+    if (!network || typeof network.ssid !== 'string' || !network.ssid) continue;
+    const option = document.createElement('option');
+    option.value = network.ssid;
+    option.dataset.secure = String(network.secure !== false);
+    const strength = network.rssi >= -60 ? 'strong' : network.rssi >= -75 ? 'fair' : 'weak';
+    option.textContent = `${network.ssid} · ${strength} · ${network.secure === false ? 'open' : 'secured'}`;
+    $('ssid').append(option);
+  }
+  if (wanted && [...$('ssid').options].some(option => option.value === wanted)) $('ssid').value = wanted;
+  updateWiFiControls();
+}
+async function scanWiFi(refresh = false) {
+  if (wifiScanBusy || wifiAttemptPending || lastStatus?.connecting) return;
+  wifiScanBusy = true; wifiScanLoaded = true; updateWiFiControls();
+  $('wifiScanStatus').textContent = 'Scanning for nearby Wi-Fi networks…';
+  try {
+    for (let attempt = 0; attempt < 16; attempt++) {
+      const data = await request('/api/wifi/scan' + (refresh && attempt === 0 ? '?refresh=1' : ''));
+      if (data.error) throw new Error(data.error);
+      if (data.connecting) {
+        wifiScanLoaded = false;
+        $('wifiScanStatus').textContent = 'A connection is in progress. Scan again after it finishes.';
+        return;
+      }
+      if (data.scanning) {
+        await new Promise(resolve => setTimeout(resolve, 750));
+        continue;
+      }
+      const networks = Array.isArray(data.networks) ? data.networks : [];
+      showWiFiNetworks(networks); wifiScanLoaded = true;
+      $('wifiScanStatus').textContent = networks.length ?
+        `${networks.length} network${networks.length === 1 ? '' : 's'} found. Select yours above.` :
+        'No networks found. Move closer to your router, check that 2.4 GHz is enabled, then scan again.';
+      return;
+    }
+    throw new Error('The scan took too long. Try Scan again.');
+  } catch (error) {
+    $('wifiScanStatus').textContent = error.message;
+  } finally {
+    wifiScanBusy = false; updateWiFiControls();
+  }
+}
+$('ssid').onchange=()=>{wifiWasEdited=true;updateWiFiControls();};
+$('scanWiFi').onclick=()=>scanWiFi(true);
+$('wifiDetails').ontoggle=()=>{if($('wifiDetails').open && !wifiScanLoaded)scanWiFi();};
+$('wifiForm').onsubmit=async event=>{
+  event.preventDefault();
+  if (!$('ssid').value || wifiScanBusy || wifiAttemptPending) return;
+  const ssid = $('ssid').value;
+  const password = $('ssid').selectedOptions[0]?.dataset.secure === 'false' ? '' : $('wifiPassword').value;
+  stopScroll();wifiAttemptPending=true;updateWiFiControls();
+  try{
+    const result=await request('/api/wifi',{method:'POST',body:new URLSearchParams({ssid,password})});
+    $('wifiPassword').value='';$('wifiMessage').textContent=result.message;$('wifiMessage').className='message success';
+  }catch(e){wifiAttemptPending=false;$('wifiMessage').textContent=e.message;$('wifiMessage').className='message error';}
+  finally{updateWiFiControls();}
+};
+async function refreshStatus(){
+  if(busy||statusRefreshing||document.hidden)return;
+  statusRefreshing=true;
+  const epoch=typeof liveEpoch==='number'?liveEpoch:0;
+  try{
+    const data=await request('/api/status');
+    if(typeof liveEpoch==='number'&&epoch!==liveEpoch)return;
+    lastStatus=data;
+    if(data.rotation===0 || data.rotation===180){
+      $('orientation').value=String(data.rotation);
+      $('orientation').disabled=false;
+    }
+    $('connectionBadge').textContent=data.connected?'On your Wi-Fi':data.connecting?'Connecting to Wi-Fi…':'Setup network';
+    if (wifiAttemptPending && !data.connecting) {
+      wifiAttemptPending = false;
+      $('wifiMessage').textContent = data.connected ? 'Connected. Open the home-network link below after rejoining your Wi-Fi.' :
+        'Could not connect. Check the password and try again. The setup network is still available.';
+      $('wifiMessage').className = 'message ' + (data.connected ? 'success' : 'error');
+    }
+    $('networkInfo').replaceChildren();
+    if(data.connected){
+      $('networkInfo').append(document.createTextNode(`Connected to ${data.ssid}. On your home network, open `));
+      const link=document.createElement('a');link.href='http://'+data.ip;link.textContent=link.href;$('networkInfo').append(link);
+      $('networkInfo').append(document.createTextNode('. '));
+      const inge=document.createElement('a');inge.href='http://'+data.ip+'/inge';inge.textContent='Open For Inge';$('networkInfo').append(inge);
+      $('networkInfo').append(document.createTextNode(`. You can also try http://${data.hostname}/inge.`));
+    }else{$('networkInfo').textContent=data.connecting ?
+      `Trying to connect to ${data.ssid}. Keep this page open.` :
+      'Choose a network detected by the display, enter its password, then select Save and connect. Stay on the setup Wi-Fi until a home-network address appears.';}
+    updateWiFiControls();
+    if($('wifiDetails').open && !data.connecting && !wifiScanLoaded)scanWiFi();
+    if (typeof syncLive === 'function') syncLive(data);
+    if(!initialized){
+      if(!requestedTab && ['clock','weather','youtube'].includes(data.live))setTab(data.live);
+      $('brightness').value=data.brightness;$('brightness').oninput();
+      if(!data.connected || location.pathname === '/setup'){$('wifiDetails').open=true;scanWiFi();}
+      initialized=true;
+    }
+  }catch(e){$('connectionBadge').textContent='ESP32 unreachable';}
+  finally{statusRefreshing=false;}
+}
+/*__GIF_PLAYER__*/
+/*__MODULES__*/
+renderText();if(requestedTab)setTab(requestedTab);refreshStatus();setInterval(refreshStatus,2000);
+</script></body></html>

@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mise à jour de la matrice</title>
+<style>
+*{box-sizing:border-box}body{max-width:38rem;margin:8vh auto;padding:0 1.3rem;background:#f5efe3;color:#30281f;font:1rem/1.55 system-ui,sans-serif}h1{font:2.3rem/1.1 Georgia,serif;margin:.7em 0}a{color:#794124}button,input{font:inherit;padding:.6rem .9rem;border:1px solid #806e5c;border-radius:.35rem}button{color:#fff;background:#533a2d;cursor:pointer}button:disabled{opacity:.55}input{width:8rem;margin-right:.4rem}progress{width:100%}[hidden]{display:none}
+</style>
+<main>
+<a href="/panel">← Panneau de la matrice</a>
+<h1>Mise à jour du firmware</h1>
+<p id="installed">Lecture de la version installée…</p>
+<p id="message" role="status" aria-live="polite"></p>
+<button id="check">Rechercher une version sur GitHub</button>
+<button id="pair" hidden>Afficher le code sur la matrice</button>
+<form id="confirm" hidden>
+  <p><label for="code">Code à six chiffres affiché sur la matrice</label></p>
+  <input id="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="off">
+  <button>Installer</button>
+</form>
+<progress id="progress" max="100" hidden></progress>
+<p><a href="https://github.com/ouaguenouni/Firmware_ESPMat/releases" target="_blank" rel="noopener">Voir les versions sur GitHub</a></p>
+</main>
+<script>
+const byId = id => document.getElementById(id);
+const check = byId('check'), pair = byId('pair'), form = byId('confirm'), bar = byId('progress');
+const say = text => { byId('message').textContent = text; };
+const state = async () => {
+  const res = await fetch('/api/firmware', {cache:'no-store'});
+  if (!res.ok) throw Error('La matrice est momentanément inaccessible.');
+  return res.json();
+};
+const versionNumber = text => {
+  if (!/^(0|[1-9]\d{0,2})\.(0|[1-9]\d{0,2})\.(0|[1-9]\d{0,2})$/.test(text)) throw Error('Numéro de version inattendu.');
+  return text.split('.').reduce((n, part) => n * 1000 + Number(part), 0);
+};
+let installed, latest;
+async function post(path, data) {
+  const res = await fetch('/api/firmware/'+path, {method:'POST', headers:{'X-Matrix-Control':'1'}, body:new URLSearchParams(data)});
+  const text = await res.text();
+  if (!res.ok) throw Error(text);
+  return text;
+}
+async function initialise() {
+  const current = await state();
+  installed = current.version;
+  byId('installed').textContent = 'Version installée · v'+installed;
+  if (current.error) say(current.error);
+}
+check.onclick = async () => {
+  check.disabled = true; pair.hidden = form.hidden = true;
+  try {
+    await initialise();
+    const res = await fetch('https://api.github.com/repos/ouaguenouni/Firmware_ESPMat/releases/latest', {cache:'no-store'});
+    if (res.status === 404) throw Error('Aucune version stable publiée pour le moment.');
+    if (!res.ok) throw Error('GitHub est momentanément indisponible. Réessaie dans quelques minutes.');
+    const release = await res.json();
+    if (!release.tag_name?.startsWith('v') || release.draft || release.prerelease) throw Error('Version stable introuvable.');
+    latest = release.tag_name.slice(1);
+    if (versionNumber(latest) <= versionNumber(installed)) { say('Ta matrice est à jour.'); return; }
+    if (!['manifest.json','firmware.bin'].every(name => release.assets.some(file => file.name === name))) throw Error('Les fichiers de cette version sont encore en cours de publication.');
+    say('La version v'+latest+' est disponible. Laisse la matrice alimentée pendant l’installation.');
+    pair.hidden = false;
+  } catch (e) { say(e.message); }
+  finally { check.disabled = false; }
+};
+pair.onclick = async () => {
+  try { say(await post('code', {version:latest})); form.hidden = false; byId('code').focus(); }
+  catch (e) { say(e.message); }
+};
+async function follow() {
+  for (let n=0; n<240; n++) {
+    await new Promise(resolve => setTimeout(resolve, 2500));
+    try {
+      const current = await state();
+      if (current.mode === 'updater') {
+        say(current.message); bar.hidden = false; bar.value = current.percent || 0;
+      } else if (current.version === latest || current.error) {
+        bar.hidden = true; await initialise(); check.hidden = false;
+        say(current.error || 'Mise à jour terminée. La matrice utilise la version v'+current.version+'.');
+        return;
+      }
+    } catch (_) { /* The ESP32 disconnects briefly at each reboot. */ }
+  }
+  say('Rouvre cette page pour vérifier l’état de la matrice.');
+}
+form.onsubmit = async event => {
+  event.preventDefault();
+  const submit = form.querySelector('button');
+  submit.disabled = true;
+  try {
+    say(await post('install', {code:byId('code').value}));
+    check.hidden = pair.hidden = form.hidden = true;
+    await follow();
+  } catch (e) { say(e.message); }
+  finally { submit.disabled = false; }
+};
+initialise().catch(e => say(e.message));
+</script>
+</html>
