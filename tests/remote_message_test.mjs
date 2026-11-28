@@ -4,6 +4,7 @@ import { once } from 'node:events';
 import { generateKeyPairSync } from 'node:crypto';
 import { createInterface } from 'node:readline';
 import { publicLine, derive, seal } from '../tools/matrice.mjs';
+import * as android from '../docs/message-crypto.mjs';
 
 const privateKey=()=>generateKeyPairSync('ec',{namedCurve:'prime256v1'}).privateKey;
 const sender=privateKey(), now=1700000000, stamp=now*1000;
@@ -34,3 +35,21 @@ try {
 }finally{native.stdin.end();}
 assert.equal((await exit)[0],0);
 console.log('Remote messages: OpenSSH public key, ECDH, fingerprint, authenticated text, expiry and replay tests passed.');
+
+const phone=await android.generatePhoneKey();
+assert.equal(phone.privateKey.extractable,false);
+await assert.rejects(crypto.subtle.exportKey('jwk',phone.privateKey));
+const radio=spawn(process.argv[2],[String(now)],{stdio:['pipe','pipe','inherit']});
+const finished=once(radio,'exit'), output=createInterface({input:radio.stdout})[Symbol.asyncIterator]();
+try {
+  radio.stdin.write(await android.publicLine(phone)+'\n');
+  const [peer,check]=(await output.next()).value.split(' '), box=await android.mailbox(phone,peer);
+  assert.equal(box.check,check);
+  assert.equal(box.aes.extractable,false);
+  const packet=await android.encryptMessage(box.aes,'Coucou depuis Android !',25,stamp);
+  radio.stdin.write(packet+'\n'+packet+'\n');
+  assert.equal((await output.next()).value,'25 Coucou depuis Android !');assert.equal((await output.next()).value,'-');
+  await assert.rejects(android.encryptMessage(box.aes,'é'.repeat(61),20,stamp));
+}finally{radio.stdin.end();}
+assert.equal((await finished)[0],0);
+console.log('Android Web Crypto: non-exportable private key and firmware end-to-end delivery passed.');

@@ -23,7 +23,15 @@ Une fois associé, l’ESP32 consulte Spotify lui-même, environ toutes les huit
 
 ## Envoyer un message depuis Internet
 
-À partir de **v1.2.0**, la commande `matrice` envoie du texte chiffré au cadran depuis un autre Wi-Fi ou un partage de connexion 4G. La radio se connecte en HTTPS au relais public ntfy.sh. Le relais voit un identifiant aléatoire et l’heure de l’envoi. Seuls la radio et l’ordinateur associé possèdent la clé du texte. [API du relais](https://docs.ntfy.sh/subscribe/api/)
+À partir de **v1.2.0**, ton téléphone ou ton ordinateur peut envoyer du texte chiffré au cadran depuis un autre Wi-Fi ou un partage de connexion 4G. La radio se connecte en HTTPS au relais public ntfy.sh. Le relais voit un identifiant aléatoire et l’heure de l’envoi. Seuls la radio et l’appareil associé possèdent la clé du texte. [API du relais](https://docs.ntfy.sh/subscribe/api/)
+
+### Depuis un téléphone Android
+
+Ouvre [Radio Acacias · Messages](https://ouaguenouni.github.io/Firmware_ESPMat/) dans Chrome. Une première fois, sur le Wi-Fi de la matrice, indique son adresse locale et touche **Ouvrir la matrice**. Le bouton **Associer cet ordinateur** du firmware v1.2.0 accepte la clé du téléphone préremplie. Copie la clé publique renvoyée dans l’onglet de messagerie. Compare le repère affiché avec celui de l’écran physique, saisis les six chiffres dans l’onglet de la matrice, puis confirme dans la messagerie.
+
+Depuis la 4G ou un autre Wi-Fi, écris ton texte, choisis la durée et touche **Envoyer à la matrice**. Dans le menu de Chrome, **Ajouter à l’écran d’accueil** permet de retrouver la messagerie. Utilise le même navigateur en mode normal. Effacer ses données demande une nouvelle association. La matrice accepte un appareil émetteur à la fois.
+
+### Depuis un ordinateur
 
 Sur l’ordinateur, utilise Node.js 20 ou plus récent. La commande est fournie dans le dépôt sous `./tools/matrice.mjs` et dans les [fichiers de la version](https://github.com/ouaguenouni/Firmware_ESPMat/releases/latest). Tu peux lancer directement `./tools/matrice.mjs` à la place de `matrice`. Si `~/.local/bin` figure dans ton PATH, la commande suivante crée le raccourci depuis le dossier du dépôt.
 
