@@ -16,6 +16,14 @@ export function microsillon(p, routes, frame) {
 }
 
 export function motel(p, { c1, onze }, frame) {
+  // A warm crescent above the motel roof.
+  p.rect(49, 1, 3, 1, 'l');
+  p.rect(48, 2, 3, 1, 'w');
+  p.rect(47, 3, 3, 2, 'w');
+  p.rect(48, 5, 3, 1, 'w');
+  p.rect(49, 6, 5, 1, 'l');
+  p.rect(51, 5, 4, 1, 'i');
+  p.dot(55, 4, 'l');
   // A neon clock inside the blade of the roadside arrow.
   p.rect(1, 8, 21, 9, 'r'); p.rect(1, 9, 21, 7, 'n');
   p.line(20, 6, 28, 12, 'r'); p.line(28, 12, 20, 19, 'r');
