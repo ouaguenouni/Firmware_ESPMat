@@ -29,10 +29,10 @@ def package(tag):
     recovery_id = re.search(r'^#define ESPMAT_RECOVERY_ID "(ESPMat/recovery/[1-9][0-9]*)"$', header, re.M)[1]
     if not re.fullmatch(fr'{COMPONENT}\.{COMPONENT}\.{COMPONENT}', version) or tag != 'v' + version:
         raise ValueError('Le tag doit correspondre à ESPMAT_VERSION (vMAJEURE.MINEURE.CORRECTIF).')
-    if '#define YOUTUBE_API_KEY ""\n' not in (ROOT / 'include/local_config.h').read_text():
-        raise ValueError('Construire la version publique dans un dossier propre, avec une clé YouTube vide.')
     build = ROOT / '.pio/build'
     radio = image(build / 'esp32dev/firmware.bin', TARGET + '/v' + version, NEW[2][3])
+    if b'Acacias/box/1\0' not in radio:
+        raise ValueError('Le binaire doit correspondre à l’édition boîte.')
     updater = image(build / 'updater/firmware.bin', recovery_id, NEW[3][3])
     table = (build / 'esp32dev/partitions.bin').read_bytes()
     if layout(table) != NEW or (build / 'updater/partitions.bin').read_bytes() != table:

@@ -1,6 +1,8 @@
 #include "RemoteEnvelope.h"
 #include "MessagePairing.h"
 #include "RemoteNotice.h"
+#include "LetterRecord.h"
+#include <sstream>
 #include <cassert>
 #include <cstdio>
 #include <fstream>
@@ -56,8 +58,25 @@ static int randomBytes(void*,unsigned char* bytes,size_t n){
   static std::ifstream source("/dev/urandom",std::ios::binary);
   return source.read(reinterpret_cast<char*>(bytes),n)?0:-1;
 }
+static void rebootDuringLetter(){
+  using namespace Letters;
+  Record<std::string> original,restored;
+  original.id=1700000000123ULL;original.until=original.id+3600000;original.at=original.id+900;
+  original.owner="fake-local-pair";original.subject="Bonjour";original.body="Deux lignes\nà lire.";
+  DynamicJsonDocument saved(1856);encodeRecord(original,saved);
+  std::string raw;serializeJson(saved,raw);DynamicJsonDocument loaded(1856);
+  assert(!deserializeJson(loaded,raw) && decodeRecord(loaded,restored));
+  assert(restored.subject==original.subject && restored.body==original.body && restored.until==original.until);
+  assert(!visible(restored,0) && visible(restored,original.until-1) && !visible(restored,original.until));
+  restored.state=replied;restored.subject.clear();restored.body.clear();restored.reply="Entendu !";
+  saved.clear();encodeRecord(restored,saved);raw.clear();serializeJson(saved,raw);
+  assert(raw.find(original.body)==std::string::npos && raw.find("Bonjour")==std::string::npos);
+  loaded.clear();assert(!deserializeJson(loaded,raw) && decodeRecord(loaded,restored));
+  assert(!visible(restored,original.at) && restored.reply=="Entendu !" && !restored.sent);
+  loaded["until"]=original.until+1;assert(!decodeRecord(loaded,restored));
+}
 int main(int argc,char** argv){
-  pairingRules();
+  pairingRules();rebootDuringLetter();
   RemoteMessages::Notice notice;
   Retro::Frame display;
   constexpr uint32_t late=0xfffffff0U;
@@ -83,6 +102,36 @@ int main(int argc,char** argv){
   std::cout<<" "<<proof<<" "<<receipt<<std::endl;
   const uint64_t now=std::stoull(argv[1]);Message last;
   while(std::getline(std::cin,input)){
+    if(input=="TOPICS"){
+      uint8_t pair[32];char topic[65];assert(Letters::returnTopics(keys.aes,pair));MessagePairing::hex(pair,32,topic);
+      std::cout<<topic<<std::endl;continue;
+    }
+    if(input.compare(0,4,"ACK ")==0){
+      std::istringstream fields(input.substr(4));uint64_t id,at;int kind;fields>>id>>kind>>at;
+      std::string reply;std::getline(fields,reply);if(!reply.empty())reply.erase(0,1);char wire[300];
+      const bool ok=Letters::receipt(keys.aes,id,Letters::Event(kind),at,reply.c_str(),wire,sizeof(wire),randomBytes);
+      std::cout<<(ok?wire:"-")<<std::endl;continue;
+    }
+    uint64_t instant=now*1000;
+    if(input.compare(0,3,"AT ")==0){
+      const size_t end=input.find(' ',3);instant=std::stoull(input.substr(3,end-3));input.erase(0,end+1);
+    }
+    if(input.compare(0,3,"Q3.")==0){
+      Letters::Query q;
+      if(!Letters::openQuery(input.data(),input.size(),keys.aes,instant,q)){std::cout<<"-"<<std::endl;continue;}
+      std::cout<<q.stamp;for(unsigned i=0;i<q.count;i++)std::cout<<" "<<q.ids[i];std::cout<<std::endl;continue;
+    }
+    if(input.compare(0,3,"M3.")==0){
+      Letters::Letter letter;
+      if(!Letters::open(input.data(),input.size(),keys.aes,instant,letter)){std::cout<<"-"<<std::endl;continue;}
+      std::cout<<(letter.until-letter.id)/1000<<" "<<letter.subject;
+      if(letter.body[0]){
+        unsigned char packed[1220]={};size_t length=0;
+        assert(!mbedtls_base64_encode(packed,sizeof(packed),&length,(const uint8_t*)letter.body,strlen(letter.body)));
+        std::cout<<" |"<<packed;
+      }
+      std::cout<<std::endl;continue;
+    }
     if(open(input.data(),input.size(),keys.aes,now,last.stamp,last))
       std::cout<<last.seconds<<" "<<last.text<<std::endl;
     else std::cout<<"-"<<std::endl;

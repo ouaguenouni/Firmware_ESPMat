@@ -8,8 +8,9 @@ import vm from 'node:vm';
 import * as cryptoHelpers from '../docs/message-crypto.mjs';
 
 const web=path=>readFileSync(new URL(path,import.meta.url),'utf8');
-const home=web('../docs/index.html'), device=web('../web/radio.html');
-const phoneScript=web('../docs/phone.mjs').replace(/^import [^\n]+\n/,'');
+const home=web('../docs/index.html'), device=web('../web/box.html');
+const scripts=names=>names.map(n=>web('../docs/'+n).replace(/^import [^\n]+\n/gm,'').replace(/^export /gm,'')).join('\n');
+const phoneScript=scripts(['courrier.mjs','phone-inbox.mjs','phone.mjs']);
 const radioScript=device.match(/<script>([\s\S]*?)<\/script>/)[1];
 const local='http://192.168.1.85', site='https://ouaguenouni.com/Firmware_ESPMat/';
 const token='0123456789abcdef0123456789abcdef', pin='057921';
@@ -40,7 +41,7 @@ function dom(html){
   const nodes=new Map();
   const add=key=>{
     const el={hidden:false,disabled:false,value:'',textContent:'',focus(){},getContext(){return null;},setAttribute(){},
-      classList:{toggle(){}},set innerHTML(value){
+      classList:{toggle(){}},replaceChildren(){},append(){},set innerHTML(value){
         this.markup=value;
         for(const id of this.childrenIds||[])nodes.delete(id);
         this.childrenIds=[...value.matchAll(/ id="([^"]+)"/g)].map(m=>m[1]);this.childrenIds.forEach(add);
@@ -48,7 +49,7 @@ function dom(html){
     nodes.set(key,el);
   };
   for(const m of html.matchAll(/ id="([^"]+)"/g))add(m[1]);
-  return {hidden:true,addEventListener(){},getElementById:id=>nodes.get(id)||null};
+  return {hidden:true,addEventListener(){},removeEventListener(){},createElement:()=>({append(){}}),getElementById:id=>nodes.get(id)||null};
 }
 const records=new Map([['paired',{peer:'legacy'}]]);
 const localTab=storage(), publicTab=storage();
@@ -82,7 +83,7 @@ function visit(url,{db=records,tab}={}){
   const location={origin:address.origin,pathname:address.pathname,hash:address.hash,replace(value){next=value;}};
   const context={...cryptoHelpers,document,location,history:{replaceState(_a,_b,path){location.hash=new URL(path,url).hash;}},
     sessionStorage:tab||(isLocal?localTab:publicTab),localStorage:storage(),indexedDB:idb(db),
-    navigator:{},window:{addEventListener(){}},URL,URLSearchParams,TextEncoder,AbortSignal,clearTimeout,setTimeout,
+    navigator:{},window:{addEventListener(){},removeEventListener(){}},URL,URLSearchParams,TextEncoder,AbortSignal,clearTimeout,setTimeout,
     fetch:isLocal?fetchLocal:fetchPublic};
   vm.runInNewContext(isLocal?radioScript:phoneScript,context);
   return id=>document.getElementById(id);
@@ -115,11 +116,11 @@ try{
   const goodReturn=next;
   const bogus=new URL(goodReturn);bogus.hash='valide?token='+token+'&receipt=wrong';
   el=visit(bogus);await until(()=>el('reason'));assert(!records.has('pairedV2'));
-  el=visit(goodReturn);await until(()=>el('send'));assert(records.has('pairedV2'));
-  wlan=false;el=visit(site,{tab:storage()});await until(()=>el('send'));
-  el('message').value='Bonjour du téléphone';el('seconds').value='20';
+  el=visit(goodReturn);await until(()=>el('send-form')?.onsubmit && el('forget')?.onclick);assert(records.has('pairedV2'));
+  wlan=false;el=visit(site,{tab:storage()});await until(()=>el('send-form')?.onsubmit && el('forget')?.onclick);
+  el('message').value='Bonjour du téléphone';el('seconds').value='3600';el('letter-body').value='Le point de rendez-vous.';
   await el('send-form').onsubmit({preventDefault(){}});
-  assert.equal(displayed,'20 Bonjour du téléphone');
+  assert.equal(displayed,'3600 Bonjour du téléphone |'+Buffer.from('Le point de rendez-vous.').toString('base64'));
   const visitor=visit(site,{db:new Map(),tab:storage()});await tick();assert(!visitor('send'));
   await el('forget').onclick();assert(!el('send'));assert(!records.has('pairedV2'));
 }finally{native.stdin.end();}

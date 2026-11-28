@@ -1,6 +1,9 @@
 #include "RemoteMessages.h"
 #include "MessagePairing.h"
 #include "RemoteNotice.h"
+#ifdef ESPMAT_BOX
+#include "BoxMail.h"
+#endif
 #include <WiFi.h>
 #include <esp_http_client.h>
 #include <esp_system.h>
@@ -59,7 +62,13 @@ void clearSession(){
   mbedtls_platform_zeroize(receipt,sizeof(receipt));
 }
 int randomBytes(void*,unsigned char* bytes,size_t n){esp_fill_random(bytes,n);return 0;}
-void resetDelivery(){++generation;scheduled=false;polled=false;notice.clear();}
+void resetDelivery(){
+#ifdef ESPMAT_BOX
+  BoxMail::changed();
+#else
+  ++generation;scheduled=false;polled=false;notice.clear();
+#endif
+}
 void showPin(){
   attempts=5;
   snprintf(pin,sizeof(pin),"%06lu",(unsigned long)(esp_random()%1000000));
@@ -135,6 +144,7 @@ void pairing(){
   }
   fail(400,"Action inconnue.");
 }
+#ifndef ESPMAT_BOX
 void readMessage(const char* line,size_t length){
   Message message;
   for(unsigned i=0;i<capacity;i++){
@@ -154,6 +164,7 @@ esp_err_t readHeader(esp_http_client_event_t* event){
   }
   return ESP_OK;
 }
+#endif
 }
 const char* pairingCode(){
   if(session.stage==Stage::idle)return nullptr;
@@ -165,12 +176,22 @@ const char* pairingCode(){
 const char* fingerprint(){return session.stage==Stage::removing?"EFFACER":check;}
 void begin(WebServer& server,Preferences& settings){
   prefs=&settings;http=&server;MessagePairing::load(settings,active);
+#ifdef ESPMAT_BOX
+  BoxMail::begin(server,settings,active,localAccess);
+#endif
   server.on("/api/messages",HTTP_POST,pairing);
   server.on("/api/messages",HTTP_GET,[](){
     if(!localAccess()){fail(403,"Ouvre les réglages sur le Wi-Fi de la matrice.");return;}
     send(200,String("{\"count\":")+active.count()+",\"capacity\":"+capacity+"}");
   });
 }
+#ifdef ESPMAT_BOX
+bool prepare(uint32_t now){return BoxMail::prepare(now);}
+void fetch(){BoxMail::fetch();}
+void finish(uint32_t now){BoxMail::finish(now);}
+void noWorker(uint32_t now){BoxMail::noWorker(now);}
+bool render(Retro::Frame& frame,uint32_t now){return BoxMail::render(frame,now);}
+#else
 bool prepare(uint32_t now){
   if(!active.count() || time(nullptr)<1600000000 || (scheduled && int32_t(now-nextPoll)<0))return false;
   job.generation=generation;job.started=now;
@@ -235,4 +256,5 @@ void finish(uint32_t now){
 bool render(Retro::Frame& frame,uint32_t now){
   return notice.draw(frame,now);
 }
+#endif
 }

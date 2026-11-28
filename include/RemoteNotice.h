@@ -6,9 +6,11 @@ namespace RemoteMessages {
 class Notice {
   std::vector<std::string> lines;
   uint32_t started=0, span=0;
+  bool repeat=false;
 public:
   void clear(){lines.clear();}
-  void show(const char* utf8,unsigned seconds,uint32_t now){
+  void show(const char* utf8,unsigned seconds,uint32_t now,bool cycle=false){
+    repeat=cycle;
     const auto text=Display::label(utf8);
     lines.clear();
     started=now;
@@ -39,7 +41,7 @@ public:
     frame.text(Display::microsillonFont,"MESSAGE",2,2,2);
     for(unsigned x=2;x<62;x++)frame.pixel(8*64+x,3);
     const size_t pages=(lines.size()+2)/3;
-    const size_t first=(uint64_t(age)*pages/span)*3;
+    const size_t first=(repeat && span/pages>3500 ? (age/3500)%pages : uint64_t(age)*pages/span)*3;
     const size_t count=std::min(size_t(3),lines.size()-first);
     for(size_t i=0;i<count;i++){
       const auto& line=lines[first+i];

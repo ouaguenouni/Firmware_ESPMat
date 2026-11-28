@@ -20,3 +20,8 @@ button:disabled{opacity:.55;cursor:default}.secondary{background:transparent;col
 output{display:inline-block;font:700 1.5rem ui-monospace,monospace;letter-spacing:.14em;color:#fff1ce;background:#33463b;border-radius:.35rem;padding:.3rem .8rem}
 #pin{max-width:9.5rem;display:block;letter-spacing:.2em}.feedback{font-weight:600;color:#74412a}.feedback:empty{display:none}
 :focus-visible{outline:3px solid #416859;outline-offset:3px}[hidden]{display:none!important}
+
+select{width:100%;font:inherit;padding:.62rem;border:1px solid #958973;border-radius:.4rem;background:#fffcf2;color:var(--ink)}h3{font-size:1.05rem;margin:1.1rem 0 .3rem}
+#tracking,.inside section+section{margin-top:1.2rem;padding-top:.4rem;border-top:1px solid var(--line)}#tracking h2{font-size:1.9rem}
+#history article{border-bottom:1px solid var(--line);padding:.6rem 0;overflow-wrap:anywhere}#history h3,#history p{margin:.1rem 0}#history p{color:#71412b;font-weight:650}
+small,.note,#history small{color:#655b4d;font-size:.88rem}label small{font-weight:400}blockquote{margin:.55rem 0 .25rem;padding:.3rem .7rem;border-left:3px solid #7e543c;white-space:pre-wrap}

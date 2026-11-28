@@ -33,8 +33,9 @@ export async function mailbox(pair, peerText) {
   const raw = await crypto.subtle.deriveBits({name:'HKDF',hash:'SHA-256',salt:domain,info:join(sender,radio)},material,256);
   const mac = await crypto.subtle.importKey('raw',raw,{name:'HMAC',hash:'SHA-256'},false,['sign']);
   const ids = new Uint8Array(await crypto.subtle.sign('HMAC',mac,utf8.encode('mailbox')));
-  const aes = await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['encrypt']);
-  return {aes,mac,topic:'espmat-'+hex(ids.subarray(0,16)),check:hex(ids.subarray(16,19)).toUpperCase()};
+  const aes = await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['encrypt','decrypt']);
+  const back=new Uint8Array(await crypto.subtle.sign('HMAC',mac,utf8.encode('Acacias return topics v3')));
+  return {aes,mac,statusTopic:'espmat-status-'+hex(back.subarray(0,16)),replyTopic:'espmat-reply-'+hex(back.subarray(16)),topic:'espmat-'+hex(ids.subarray(0,16)),check:hex(ids.subarray(16,19)).toUpperCase()};
 }
 export async function pairingTag(mac,token,pin){
   const label=pin===undefined?'ESPMat accepted v2 '+token:'ESPMat confirm v2 '+token+' '+pin;
@@ -51,4 +52,42 @@ export async function encryptMessage(aes, text, seconds, stamp=Date.now()) {
   const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:domain,tagLength:128},
     aes,join(new Uint8Array(header.buffer),content));
   return b64(join(iv,new Uint8Array(cipher)));
+}
+
+const inbound=utf8.encode('Acacias letter v3'), outbound=utf8.encode('Acacias receipt v3');
+const decoder=new TextDecoder('utf-8',{fatal:true});
+export async function encryptLetter(aes,subject,body,seconds,stamp=Date.now()){
+  const title=utf8.encode(subject),contents=utf8.encode(body);
+  if(!subject.trim() || /[\u0000-\u001f\u007f]/u.test(subject) || title.length>120)
+    throw Error('Le sujet doit tenir sur une ligne de 120 octets au maximum.');
+  if(/[\u0000-\u0009\u000b-\u001f\u007f]/u.test(body) || contents.length>896)
+    throw Error('Le texte peut contenir plusieurs lignes, dans la limite de 896 octets.');
+  if(!Number.isInteger(seconds) || seconds<5 || seconds>3600)throw Error('La durée maximale est d’une heure.');
+  if(!Number.isSafeInteger(stamp) || stamp<1600000000000)throw Error('Vérifie l’heure de ton appareil.');
+  const header=new DataView(new ArrayBuffer(11));header.setBigUint64(0,BigInt(stamp));header.setUint16(8,seconds);header.setUint8(10,title.length);
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:inbound},aes,join(new Uint8Array(header.buffer),title,contents));
+  return 'M3.'+b64(join(iv,new Uint8Array(cipher)));
+}
+export async function openReceipt(aes,wire){
+  if(typeof wire!=='string' || wire.length>279 || !/^R3\.[A-Za-z0-9+/]+={0,2}$/.test(wire))return null;
+  try{
+    const packet=Uint8Array.from(atob(wire.slice(3)),c=>c.charCodeAt(0));
+    if(packet.length<45)return null;
+    const data=await crypto.subtle.decrypt({name:'AES-GCM',iv:packet.subarray(0,12),additionalData:outbound},aes,packet.subarray(12));
+    const h=new DataView(data),id=Number(h.getBigUint64(0)),kind=h.getUint8(8),at=Number(h.getBigUint64(9));
+    const reply=decoder.decode(new Uint8Array(data,17));
+    if(!Number.isSafeInteger(id)||!Number.isSafeInteger(at)||kind<1||kind>3||(kind===3)!==Boolean(reply)||
+       data.byteLength-17>160 || /[\u0000-\u001f\u007f]/u.test(reply))return null;
+    return {id,kind,at,reply};
+  }catch{return null;}
+}
+
+export async function encryptQuery(aes,ids,at=Date.now()){
+  if(!ids.length || ids.length>12 || !ids.every(id=>Number.isSafeInteger(id)&&id>0))throw Error('Identifiants de courrier invalides.');
+  const plain=new DataView(new ArrayBuffer(8+8*ids.length));plain.setBigUint64(0,BigInt(at));
+  ids.forEach((id,i)=>plain.setBigUint64(8+8*i,BigInt(id)));
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:utf8.encode('Acacias query v3')},aes,plain.buffer);
+  return 'Q3.'+b64(join(iv,new Uint8Array(cipher)));
 }

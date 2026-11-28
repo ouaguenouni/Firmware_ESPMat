@@ -5,7 +5,7 @@ Firmware de la radio à matrice HUB75 de 64 × 32 pixels, avec un ESP32 classiqu
 ## Mettre la radio à jour
 
 1. Sur ton téléphone ou ton ordinateur connecté au même Wi-Fi, ouvre le panneau habituel de la matrice.
-2. Choisis **Mise à jour**, puis **Rechercher une version sur GitHub**. La page affiche la version installée et la version disponible.
+2. Ouvre **⚙ Réglages → Mise à jour par Wi-Fi**, puis **Rechercher une version sur GitHub**. La page affiche la version installée et la version disponible.
 3. Si une nouvelle version est proposée, choisis **Afficher le code sur la matrice**. Recopie les six chiffres de l’écran et appuie sur **Installer**.
 4. Laisse la radio alimentée. La mire **PLEASE STAND BY** affiche le pourcentage du téléchargement, puis **VERIF** pendant le contrôle du fichier. La page indique la version installée après le redémarrage.
 
@@ -17,9 +17,9 @@ Tu peux aussi ajouter `/firmware` à l’adresse de la matrice. Les réglages Wi
 
 ## Cadrans rétro et lecture Spotify
 
-Sur le même Wi-Fi, ouvre **Cadrans rétro** dans le panneau de la matrice, ou ajoute `/radio` à son adresse. Choisis **Motel Azur** ou **Orbite 61** pour afficher l’heure de Paris et les décomptes de la C1 à Glaïeuls et du 11 à Acacias. Deux tirets de chaque côté du séparateur indiquent une attente inconnue.
+Sur le même Wi-Fi, ouvre la page d’accueil de la boîte. Choisis **Motel Azur**, **Orbite 61**, **Col des neiges** ou **Abribus d’Acacias** pour afficher l’heure de Paris et les décomptes de la C1 à Glaïeuls et du 11 à Acacias. Deux tirets de chaque côté du séparateur indiquent une attente inconnue.
 
-Dans **Microsillon · Spotify**, saisis le **Client ID public** de ton application Spotify. Le même navigateur peut reprendre celui du contrôleur Musique si tu utilises la même adresse pour la matrice. Dans les réglages de l’application Spotify, active **Web API** et autorise exactement le retour `http://127.0.0.1:43819/callback`. Le compte propriétaire d’une application en mode développement doit être Premium. [Réglages Spotify](https://developer.spotify.com/dashboard) · [Mode développement](https://developer.spotify.com/documentation/web-api/concepts/quota-modes)
+Dans **⚙ Réglages → Microsillon · Spotify**, saisis le **Client ID public** de ton application Spotify. Le même navigateur peut reprendre celui du contrôleur Musique si tu utilises la même adresse pour la matrice. Dans les réglages de l’application Spotify, active **Web API** et autorise exactement le retour `http://127.0.0.1:43819/callback`. Le compte propriétaire d’une application en mode développement doit être Premium. [Réglages Spotify](https://developer.spotify.com/dashboard) · [Mode développement](https://developer.spotify.com/documentation/web-api/concepts/quota-modes)
 
 Choisis **Associer mon compte Spotify**, accepte la lecture du morceau en cours chez Spotify, puis colle l’adresse de retour complète dans le panneau. Si tu fais l’association depuis un ordinateur, le petit serveur local `python3 tools/spotify_remote.py` peut transmettre ce retour automatiquement. L’étape manuelle fonctionne aussi depuis le téléphone, même si l’onglet de retour affiche une erreur de connexion.
 
@@ -27,11 +27,11 @@ Une fois associé, l’ESP32 consulte Spotify lui-même, environ toutes les huit
 
 ## Envoyer un message depuis Internet
 
-La version **v1.3.0** retire toutes les associations de messages des versions précédentes au premier démarrage. Dans **Cadrans rétro → Appareils associés** (`/radio#messages`), le compteur doit alors indiquer **Aucun appareil associé**. L’ESP32 conserve ensuite jusqu’à quatre appareils, chacun avec sa propre clé. Les nouvelles associations survivent aux redémarrages.
+La version **v1.3.0** retire toutes les associations de messages des versions précédentes au premier démarrage. Dans **⚙ Réglages → Appareils associés** (`/radio#messages`), le compteur doit alors indiquer **Aucun appareil associé**. Le passage à la v1.5.0 conserve les associations créées depuis la v1.3.0. L’ESP32 accepte jusqu’à quatre appareils, chacun avec sa propre clé. Les nouvelles associations survivent aux redémarrages.
 
 ### Associer un téléphone ou un navigateur d’ordinateur
 
-1. Connecte **l’appareil à associer** au Wi-Fi de la matrice. Dans son navigateur habituel, en mode normal, ouvre la page locale **Cadrans rétro → Appareils associés**.
+1. Connecte **l’appareil à associer** au Wi-Fi de la matrice. Dans son navigateur habituel, en mode normal, ouvre la page locale **⚙ Réglages → Appareils associés**.
 2. Touche **Associer cet appareil**, puis **Continuer**. Garde le même onglet pendant les allers-retours entre le cadran et la page Acacias. L’invitation dure trois minutes.
 3. Compare le **repère de six caractères** du navigateur avec celui de l’écran physique. S’ils correspondent, saisis dans le navigateur les **six chiffres** affichés en dessous et touche **Valider l’association**. Attends **Appareil associé**.
 4. Enregistre la [page Acacias](https://ouaguenouni.com/Firmware_ESPMat/) en favori. Sur Android, tu peux aussi utiliser **Ajouter à l’écran d’accueil** dans Chrome. Sur un autre Wi-Fi ou en 4G/5G, rouvre-la dans ce même navigateur, écris ton texte, choisis la durée et touche **Envoyer**.
@@ -49,7 +49,14 @@ La clé privée reste dans le navigateur. Effacer ses données, changer de navig
 
 Sur le réseau local, **Tout désassocier → Confirmer la désassociation** retire tous les émetteurs après saisie du code affiché sur la matrice. Le compteur revient à zéro. Sur un ancien appareil, **Oublier l’association dans ce navigateur** ou la commande `matrice oublier` efface aussi le lien mémorisé localement.
 
-Depuis la v1.3.1, la matrice attend **6 secondes** entre deux relèves réussies. Une requête déjà en cours, par exemple pour les bus, peut prolonger l’attente. La matrice vérifie tous les appareils associés en une seule requête. Elle affiche le message le plus récent pendant la durée choisie (5 à 120 secondes), puis reprend son cadran. Les messages expirent après deux minutes. Le mode haut-parleur Bluetooth suspend la relève. La confirmation d’envoi indique que le relais a reçu le message.
+### Envoyer, lire et répondre
+
+1. Depuis le navigateur associé, écris un **sujet** et éventuellement un **texte long**. Choisis 5, 15, 30 ou 60 minutes. L’heure limite part de l’envoi. Un redémarrage ou un retour du Wi-Fi conserve la même échéance.
+2. La boîte affiche le sujet. Sur le Wi-Fi de la boîte, ouvre sa télécommande puis touche le courrier pour lire le texte complet. **Marquer comme lu et retirer** confirme la lecture. Pour répondre, écris une courte phrase puis touche **Répondre et retirer**. Le cadran habituel revient lorsque le dernier message est retiré.
+3. Sur le téléphone émetteur, **Reçu par la boîte** confirme l’enregistrement du courrier par la matrice. **Lu** ou **Réponse reçue** suit l’action de la personne. À l’échéance, le sujet et le texte disparaissent de la boîte. Le téléphone affiche **Non reçu** en l’absence de confirmation ou **Expiré sans lecture** si seule la boîte a confirmé. Une confirmation reçue plus tard actualise le suivi.
+4. Sur Android, touche **Activer les notifications** dans Acacias et autorise-les. Une réponse peut alors déclencher **On t’a répondu**, même écran verrouillé. Touche l’alerte pour lire la réponse dans Acacias. Les confirmations de réception et de lecture apparaissent dans le suivi.
+
+Le relais transporte le courrier et les confirmations chiffrés. La boîte relève normalement les nouveaux envois à six secondes d’intervalle. Six courriers peuvent attendre simultanément. Pour un téléphone resté hors ligne, la boîte peut renvoyer les seize derniers justificatifs pendant sept jours, avec la réponse éventuelle. Le sujet et le texte d’origine sont effacés à l’échéance ou au retrait. Les commandes courtes du terminal gardent leur durée habituelle.
 
 La page est hébergée sur GitHub Pages. Pour publier une nouvelle version de `docs/` déjà enregistrée dans Git, lance `git subtree push --prefix=docs origin gh-pages`.
 
@@ -81,7 +88,9 @@ git tag v1.0.2
 git push origin v1.0.2
 ```
 
-Le workflow **Publier le firmware** compile les deux programmes et lance les tests. Il publie `firmware.bin`, `updater.bin`, leur manifeste, le paquet d’installation USB et la commande `matrice.mjs` dans la même GitHub Release. Le panneau propose ensuite la nouvelle version. Chaque version publiée garde son propre tag et ses fichiers.
+L’environnement PlatformIO `esp32dev` produit le firmware de la boîte. Les pages Studio, le Bluetooth, les démos et les outils de création restent disponibles dans les sources et se compilent avec `pio run -e studio`.
+
+Le workflow **Publier le firmware** compile la boîte et sa maintenance et lance les tests. Il publie `firmware.bin`, `updater.bin`, leur manifeste, le paquet d’installation USB et la commande `matrice.mjs` dans la même GitHub Release. Le panneau propose ensuite la nouvelle version. Chaque version publiée garde son propre tag et ses fichiers.
 
 Si le programme de maintenance évolue, augmente aussi la révision dans `ESPMAT_RECOVERY_ID`. Au premier démarrage de la nouvelle radio, une matrice équipée de l’ancienne révision téléchargera la nouvelle maintenance depuis la même version GitHub.
 
@@ -89,12 +98,13 @@ Pour vérifier une version en local, utilise la chaîne PlatformIO du projet.
 
 ```sh
 pio run -e esp32dev -e updater
-python3 tools/package_release.py --tag v1.0.1
+python3 tools/package_release.py --tag v1.5.0
+python3 tools/build_ui.py
 sh tools/test_live.sh dist/manifest.json
 python3 tests/update_release_test.py
 ```
 
-Remplace le tag d’exemple par la version en cours. Construis une version publique sans clé YouTube locale. Les médias et l’interface sont embarqués dans le programme.
+Remplace le tag d’exemple par la version en cours. La version boîte embarque ses quatre cadrans et la télécommande locale.
 
 ## En cas d’interruption
 

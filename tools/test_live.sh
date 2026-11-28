@@ -27,6 +27,7 @@ node tests/retro_preview_test.mjs "$workdir/retro-radio"
 
 node tests/wifi_form_test.cjs
 node tests/firmware_page_test.cjs
+node tests/box_remote_test.cjs
 c++ -std=c++11 -Wall -Wextra -Werror -Iinclude tests/music_test.cpp -o "$workdir/music"
 "$workdir/music"
 node tests/spotify_test.cjs

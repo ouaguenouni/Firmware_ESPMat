@@ -1,8 +1,9 @@
-import { generatePhoneKey, publicLine, mailbox, encryptMessage, pairingTag } from './message-crypto.mjs?v=2';
+import { generatePhoneKey, publicLine, mailbox, pairingTag } from './message-crypto.mjs?v=3';
+import {mountMailbox} from './phone-inbox.mjs?v=3';
 
 const $=id=>document.getElementById(id);
 const pendingKey='acacias.invitation.v2', peerKey='pairedV2';
-let db, phone, active, installPrompt;
+let db, phone, active, installPrompt, openLetter=0;
 
 function openStore(){
   return new Promise((resolve,reject)=>{
@@ -81,42 +82,19 @@ async function compare(p,again){
     catch(err){showError(err.message);}
   };
 }
-function compose(box){
+async function compose(box){
   active=box;
-  panel('<h2>Écrire au cadran</h2><form id="send-form"><label for="message">Ton message</label><textarea id="message" rows="3" maxlength="120" required aria-describedby="size"></textarea><div class="meta" id="size"></div><label for="seconds">Durée d’affichage</label><div class="duration"><input type="number" id="seconds" min="5" max="120" value="20" required><span>secondes</span></div><button id="send">Envoyer</button></form><p id="delivery" class="feedback" role="status"></p><button class="secondary" type="button" id="install" hidden>Ajouter à l’écran d’accueil</button><details><summary>Cet appareil</summary><button class="secondary" id="forget">Oublier l’association dans ce navigateur</button></details>');
-  let busy=false;
-  const message=()=>$('message').value.replace(/[\r\n\t]+/g,' ').trim();
-  function count(){
-    const n=new TextEncoder().encode(message()).length;
-    $('size').textContent=n+' / 120 octets';$('send').disabled=busy || !n || n>120;
-  }
-  $('message').oninput=count;count();
-  $('send-form').onsubmit=async e=>{
-    e.preventDefault();if(busy || !active)return;
-    busy=true;count();$('delivery').textContent='Envoi en cours…';
-    const text=message(),seconds=Number($('seconds').value);
-    try{
-      const body=await encryptMessage(box.aes,text,seconds);
-      const r=await fetch('https://ntfy.sh/'+box.topic+'?firebase=no',{method:'POST',body,credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(15000)});
-      if(!r.ok)throw Error('Le relais a refusé le message (HTTP '+r.status+').');
-      if(message()===text)$('message').value='';
-      $('delivery').textContent='Message accepté par le relais pour un affichage de '+seconds+' secondes.';
-    }catch(err){$('delivery').textContent=err instanceof TypeError || err.name==='TimeoutError'?'Le relais n’a pas confirmé l’envoi. Vérifie ta connexion.':err.message;}
-    finally{busy=false;count();}
-  };
-  $('forget').onclick=async()=>{
-    if(busy)return;
-    try{await setting(peerKey,null);sessionStorage.removeItem(pendingKey);active=null;panel('');}
-    catch(err){$('delivery').textContent=err.message;}
-  };
-  $('install').hidden=!installPrompt;
-  $('install').onclick=async()=>{if(installPrompt){await installPrompt.prompt();installPrompt=null;$('install').hidden=true;}};
+  await mountMailbox(box,{panel,openLetter,canInstall:()=>Boolean(installPrompt),
+    install:async()=>{if(installPrompt){await installPrompt.prompt();installPrompt=null;}},
+    forget:async()=>{await setting(peerKey,null);sessionStorage.removeItem(pendingKey);active=null;}
+  });
 }
 window.addEventListener('beforeinstallprompt',e=>{
   e.preventDefault();installPrompt=e;if($('install'))$('install').hidden=false;
 });
 async function start(){
   const [step,raw]=location.hash.slice(1).split('?'),data=new URLSearchParams(raw),token=data.get('token');
+  if(/^courrier-\d+$/.test(step))openLetter=Number(step.slice(8));
   if(location.hash)history.replaceState(null,'',location.pathname);
   const validToken=/^[0-9a-f]{32}$/.test(token||'');
   const radio=privateOrigin(data.get('radio'));
@@ -135,14 +113,14 @@ async function start(){
         const box=await mailbox(await identity(),p.peer);
         if(await pairingTag(box.mac,p.token)!==data.get('receipt'))throw Error('Confirmation de la matrice invalide.');
         await setting(peerKey,{peer:p.peer});sessionStorage.removeItem(pendingKey);
-        compose(box);$('delivery').textContent='Appareil associé. Tu peux quitter le Wi-Fi.';
+        await compose(box);$('delivery').textContent='Appareil associé. Tu peux quitter le Wi-Fi.';
         navigator.storage?.persist?.().catch(()=>{});return;
       }
     }
     if(!step && p?.peer){await compare(p,false);return;}
     const saved=await setting(peerKey);
-    if(saved && (phone=await setting('identity')))compose(await mailbox(phone,saved.peer));
+    if(saved && (phone=await setting('identity')))await compose(await mailbox(phone,saved.peer));
   }catch(err){if(incoming || p || active)showError(err.message);}
 }
 start();
-if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js',{type:'module',updateViaCache:'none'}).catch(()=>{});
