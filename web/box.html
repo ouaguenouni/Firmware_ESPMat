@@ -42,13 +42,14 @@
 <form id="msg-confirm" hidden><label for="msg-pin">Pour retirer tous les accès, saisis les six chiffres de la matrice</label>
 <input id="msg-pin" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off">
 <button>Confirmer la désassociation</button></form><p id="msg-error" role="alert"></p></section>
-<section><h2>Écran</h2><form id="screen"><label for="light">Luminosité</label><input id="light" type="range" min="1" max="255"><label><input type="checkbox" id="flip"> Tourner l’écran de 180°</label><button>Enregistrer</button></form></section>
+<section><h2>Écran</h2><button id="display-power" type="button" disabled>Éteindre l’écran</button><form id="screen"><label for="light">Luminosité</label><input id="light" type="range" min="1" max="255"><label><input type="checkbox" id="flip"> Tourner l’écran de 180°</label><button>Enregistrer</button></form></section>
 <section><h2>Wi-Fi</h2><p id="network"></p><details id="join"><summary>Changer de réseau</summary><form id="wifi"><label for="ssid">Nom du réseau</label><input id="ssid" maxlength="32" required><label for="password">Mot de passe</label><input id="password" type="password" autocomplete="new-password" maxlength="63"><button>Connecter la boîte</button></form></details></section></div>
 <p id="error" role="status" aria-live="polite"></p></main>
 <script>
 'use strict';
 const $=id=>document.getElementById(id),callback='http://127.0.0.1:43819/callback';
 let popup,state='',opened=null,expiryTimer,formReady=false,inboxVersion=0;
+let displayOn,displayRevision=0;
 let listTimers=[];
 const report=e=>{$('error').textContent=e.message;};
 async function request(path,fields){
@@ -68,8 +69,15 @@ $('gear').onclick=()=>{if($('settings').hidden){location.hash='reglages';show('s
 function goHome(){history.replaceState(null,'','/');show('home');}
 $('back').onclick=$('back-mail').onclick=goHome;
 window.addEventListener('hashchange',navigate);navigate();
+function showDisplayPower(on){
+  displayOn=on;
+  $('display-power').textContent=on?'Éteindre l’écran':'Rallumer l’écran';
+  $('display-power').disabled=false;
+}
 async function refresh(){
+  const revision=displayRevision;
   const s=await request('/api/radio'),sp=s.spotify;
+  if(revision===displayRevision && typeof s.displayOn==='boolean' && (displayOn===undefined || !$('display-power').disabled))showDisplayPower(s.displayOn);
   for(const id of ['motel','orbite','alpin','abribus'])$(id).setAttribute('aria-pressed',String(s.layout===id));
   $('version').textContent='Version installée · v'+s.version;
   $('network').textContent=s.online?'Connectée à '+s.ssid:'En attente du Wi-Fi.';
@@ -81,6 +89,17 @@ async function refresh(){
 }
 for(const id of ['motel','orbite','alpin','abribus'])$(id).onclick=async()=>{
   try{await request('/api/theme',{id});await refresh();$('error').textContent='';}catch(e){report(e);}
+};
+$('display-power').onclick=async()=>{
+  const button=$('display-power');
+  if(button.disabled)return;
+  button.disabled=true;++displayRevision;
+  try{
+    const on=!displayOn;
+    await request('/api/display/power',{on:on?'1':'0'});
+    showDisplayPower(on);$('error').textContent=on?'Écran rallumé.':'Écran éteint.';
+  }catch(err){report(err);}
+  finally{++displayRevision;button.disabled=false;}
 };
 $('screen').onsubmit=async e=>{e.preventDefault();try{await request('/api/display',{flip:$('flip').checked?'1':'0',brightness:$('light').value});$('error').textContent='Écran réglé.';}catch(err){report(err);}};
 $('wifi').onsubmit=async e=>{e.preventDefault();try{await request('/api/wifi',{ssid:$('ssid').value,password:$('password').value});$('password').value='';$('error').textContent='Connexion au réseau en cours…';}catch(err){report(err);}};

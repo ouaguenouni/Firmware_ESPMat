@@ -9,10 +9,12 @@ Depuis le même Wi-Fi, ouvre l’adresse de la boîte dans un navigateur. Les ch
 | Depuis la télécommande | Action |
 | --- | --- |
 | Accueil | Choisir **Motel Azur**, **Orbite 61**, **Col des neiges** ou **Abribus d’Acacias**. |
-| ⚙ Réglages → Écran | Régler la luminosité ou retourner l’affichage de 180°. |
+| ⚙ Réglages → Écran | Éteindre ou rallumer la matrice, régler la luminosité ou retourner l’affichage de 180°. |
 | ⚙ Réglages → Télécommande sur iPhone | Dans Safari, déplier **Télécharger l’icône de cette boîte**, toucher **Télécharger pour iPhone**, puis **Réglages iOS → Profil téléchargé → Installer**. L’icône ouvre la boîte sur son Wi-Fi. |
 | ⚙ Réglages → Microsillon · Spotify | Associer le compte. La lecture d’un morceau fait apparaître le disque, le titre, l’artiste et la progression. La pause ramène le cadran choisi. |
 | ⚙ Réglages → Wi-Fi | Changer le réseau de la boîte. Une pression d’environ trois secondes sur le bouton BOOT ouvre aussi le point d’accès de configuration. |
+
+L’état de l’écran est conservé au redémarrage. La télécommande reste accessible quand la matrice est éteinte. Les écrans d’association, de configuration Wi-Fi et de maintenance peuvent rallumer temporairement la matrice.
 
 Pour Spotify, entre le **Client ID public** d’une application Web API et déclare exactement `http://127.0.0.1:43819/callback` comme adresse de retour. Après l’autorisation, colle l’adresse de retour complète dans la télécommande. Cette étape fonctionne même si l’onglet de retour ne se charge pas. Sur ordinateur, `python3 tools/spotify_remote.py` peut transmettre le retour à l’onglet d’origine. [Tableau de bord Spotify](https://developer.spotify.com/dashboard)
 

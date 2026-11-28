@@ -28,8 +28,14 @@ public:
 BoxServer server(80);Preferences settings;DNSServer dns;
 MatrixPanel_I2S_DMA* panel; String host,ssid,password,apName,apPass;
 bool maintenance,ap=false,online=false,mdns=false,flipped=true;
+bool displayOn=true;
 uint32_t disconnectedAt=0,applyAt=0,apShown=0,lastPaint=0,connectedAt=0;bool joining=false;
-uint8_t brightness=30;
+uint8_t brightness=30,appliedBrightness=0;
+void applyBrightness(bool showServiceScreen){
+  const uint8_t target=(displayOn || showServiceScreen) ? brightness : 0;
+  if(target==appliedBrightness)return;
+  panel->setBrightness8(target);appliedBrightness=target;
+}
 void sendJson(int status,const JsonDocument& doc){
   String body;serializeJson(doc,body);server.sendHeader("Cache-Control","no-store");server.send(status,"application/json; charset=utf-8",body);
 }
@@ -95,7 +101,7 @@ void routes(){
   server.on("/themes.png",HTTP_GET,[](){server.send_P(200,"image/png",(const char*)art,artEnd-art);});
   server.on("/api/radio",HTTP_GET,[](){
     StaticJsonDocument<1536> d;d["edition"]="Acacias/box/1";d["version"]=ESPMAT_VERSION;d["layout"]=BoxThemes::ids[BoxDial::theme()];
-    d["ssid"]=WiFi.isConnected()?WiFi.SSID():"";d["online"]=WiFi.isConnected();d["flip"]=flipped;d["brightness"]=brightness;
+    d["ssid"]=WiFi.isConnected()?WiFi.SSID():"";d["online"]=WiFi.isConnected();d["flip"]=flipped;d["brightness"]=brightness;d["displayOn"]=displayOn;
     SpotifyDisplay::status(d.createNestedObject("spotify"),millis());sendJson(200,d);
   });
   server.on("/api/theme",HTTP_POST,[](){
@@ -108,7 +114,15 @@ void routes(){
     int n=value.toInt();
     if(String(n)!=value || n<1 || n>255 || (flip!="0" && flip!="1")){error(400,"Réglage invalide.");return;}
     if(!settings.putBool("flip180",flip=="1")||!settings.putUChar("boxBright",n)){error(507,"Réglage non enregistré.");return;}
-    flipped=flip=="1";brightness=n;panel->setRotation(flipped?2:0);panel->setBrightness8(brightness);ok();
+    flipped=flip=="1";brightness=n;panel->setRotation(flipped?2:0);ok();
+  });
+  server.on("/api/display/power",HTTP_POST,[](){
+    if(!control())return;
+    const String value=server.arg("on");
+    if(value!="0" && value!="1"){error(400,"État de l’écran invalide.");return;}
+    const bool on=value=="1";
+    if(on!=displayOn && !settings.putBool("displayOn",on)){error(507,"État de l’écran non enregistré.");return;}
+    displayOn=on;ok();
   });
   server.on("/api/wifi",HTTP_POST,[](){
     if(!control())return;String name=server.arg("ssid"),pass=server.arg("password");
@@ -154,7 +168,8 @@ void setup(){
     gpio_set_drive_capability(static_cast<gpio_num_t>(p),GPIO_DRIVE_CAP_3);
   if(!settings.begin("matrix-ui",false)){delete panel;panel=nullptr;return;}
   flipped=settings.getBool("flip180",true);brightness=settings.getUChar("boxBright",30);
-  panel->setRotation(flipped?2:0);panel->setBrightness8(brightness);panel->setTextWrap(false);pinMode(0,INPUT_PULLUP);
+  displayOn=settings.getBool("displayOn",true);
+  panel->setRotation(flipped?2:0);appliedBrightness=displayOn?brightness:0;panel->setBrightness8(appliedBrightness);panel->setTextWrap(false);pinMode(0,INPUT_PULLUP);
   char suffix[7];snprintf(suffix,sizeof(suffix),"%06lx",(unsigned long)(ESP.getEfuseMac()&0xffffff));
   host=String("matrix-")+suffix;apName=String("Matrix-")+suffix;apPass=settings.getString("apPassword","");
   if(apPass.length()<8){char pass[11];snprintf(pass,sizeof(pass),"%08lx",(unsigned long)esp_random());apPass=pass;settings.putString("apPassword",pass);}
@@ -169,9 +184,11 @@ void loop(){
   if(maintenance){UpdateMaintenance::tick();return;}
   if(!panel){delay(100);return;}
   network();server.handleClient();physicalButton();BoxDial::network();
-  if(drawFirmwareScreen()){delay(1);return;}
+  if(drawFirmwareScreen()){applyBrightness(true);delay(1);return;}
   const char* pin=RemoteMessages::pairingCode();
-  if(pin || (ap && (!ssid.length() || millis()-apShown<25000))){
+  const bool showSetup=pin || (ap && (!ssid.length() || millis()-apShown<25000));
+  applyBrightness(showSetup);
+  if(showSetup){
     if(millis()-lastPaint>=180){
       lastPaint=millis();panel->clearScreen();const auto ink=panel->color565(255,232,190);
       if(pin){line("APPAREIL",0,ink);line(RemoteMessages::fingerprint(),11,ink);line(pin,23,ink);}
