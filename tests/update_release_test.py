@@ -1,0 +1,54 @@
+import json
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+from zipfile import ZipFile
+
+root = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(root / 'tools'))
+from installer_usb import boot_selection, checked_files, layout, NEW
+from package_release import image, package
+
+
+class FirmwareUpdateTest(unittest.TestCase):
+    def test_boot_selection(self):
+        # The first entry is identical to Espressif's boot_app0.bin.
+        first, second = boot_selection(0), boot_selection(1)
+        self.assertEqual(len(second), 8192)
+        self.assertEqual(first[:32], b'\x01\0\0\0' + b'\xff' * 24 + bytes.fromhex('9a984347'))
+        self.assertEqual(second[:32], b'\x02\0\0\0' + b'\xff' * 24 + bytes.fromhex('7437f655'))
+        self.assertEqual(second[32:], b'\xff' * (8192-32))
+
+    def test_package_and_corruption(self):
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            with ZipFile(root / 'dist/installation-usb.zip') as archive:
+                archive.extractall(folder)
+            version = checked_files(folder)['version']
+            data = bytearray((folder / 'partitions.bin').read_bytes())
+            self.assertEqual(layout(data), NEW)
+            data[12] ^= 1
+            with self.assertRaises(ValueError):
+                layout(data)
+            target = json.loads((folder / 'manifest.json').read_text())['target']
+            fw = folder / 'firmware.bin'
+            with self.assertRaises(ValueError):
+                image(fw, target + '/v999.999.999', NEW[2][3])
+            with self.assertRaises(ValueError):
+                image(fw, target + '/v' + version, 1024)
+            with fw.open('r+b') as binary:
+                binary.seek(700)
+                changed = binary.read(1)[0] ^ 1
+                binary.seek(700)
+                binary.write(bytes([changed]))
+            with self.assertRaises(ValueError):
+                checked_files(folder)
+            with self.assertRaises(ValueError):
+                image(fw, target + '/v' + version, NEW[2][3])
+        with self.assertRaises(ValueError):
+            package('v999.999.998' if version != '999.999.998' else 'v0.0.0')
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -64,6 +64,7 @@ void install() {
     reply(500, "Impossible de lancer la maintenance. La radio continue de fonctionner.");
     return;
   }
+  update.remove("error");
   reply(200, "Mise à jour lancée. La matrice va redémarrer.");
   delay(300);
   ESP.restart();

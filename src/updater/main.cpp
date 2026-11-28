@@ -177,7 +177,10 @@ bool install(const Release& release) {
 void maintenancePage() {
   String page = F("<!doctype html><html lang=fr><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><meta http-equiv=refresh content=5><title>Mise à jour</title><main style='max-width:34rem;margin:10vh auto;padding:1rem;font:18px system-ui'><h1>Mise à jour de la matrice</h1><p>");
   page += message;
-  page += "</p><progress max=100 value=" + String(progress) + "></progress><p>Laisse la matrice alimentée. Cette page se rafraîchit automatiquement.</p></main></html>";
+  page += "</p><progress max=100 value=" + String(progress) + "></progress><p>Laisse la matrice alimentée. Cette page se rafraîchit automatiquement.</p>";
+  if (nextAttempt && prefs.getBool("dirty", false))
+    page += F("<button onclick=\"fetch('/api/firmware/retry',{method:'POST',headers:{'X-Matrix-Control':'1'}}).then(()=>location.reload())\">Réessayer avec la dernière version stable</button>");
+  page += "</main></html>";
   server.sendHeader("Cache-Control", "no-store");
   server.send(200, "text/html; charset=utf-8", page);
 }
@@ -221,6 +224,17 @@ void setup() {
   server.on("/", HTTP_GET, maintenancePage);
   server.on("/firmware", HTTP_GET, maintenancePage);
   server.on("/api/firmware", HTTP_GET, status);
+  server.on("/api/firmware/retry", HTTP_POST, []() {
+    if (server.header("X-Matrix-Control") != "1" || !nextAttempt || !prefs.getBool("dirty", false)) {
+      server.send(409, "text/plain", "Reprise indisponible."); return;
+    }
+    prefs.remove("target");
+    requested = "";
+    nextAttempt = 0;
+    server.send(200, "text/plain", "Nouvelle tentative.");
+  });
+  const char* headers[] = {"X-Matrix-Control"};
+  server.collectHeaders(headers, 1);
   started = millis();
   report("Connexion au Wi-Fi pour la mise à jour…");
 }
@@ -232,7 +246,8 @@ void loop() {
     connectedServices = true;
   }
   if (connectedServices) server.handleClient();
-  if (int32_t(millis() - nextAttempt) < 0) { delay(10); return; }
+  if (nextAttempt && int32_t(millis() - nextAttempt) < 0) { delay(10); return; }
+  nextAttempt = 0;
   if (!WiFi.isConnected() || time(nullptr) < 1704067200) {
     if (millis() - started > 60000) {
       fail("Wi-Fi ou synchronisation de l’heure indisponible.");
