@@ -21,6 +21,25 @@ Choisis **Associer mon compte Spotify**, accepte la lecture du morceau en cours 
 
 Une fois associé, l’ESP32 consulte Spotify lui-même, environ toutes les huit secondes lorsque le Wi-Fi est disponible. Pendant un morceau de ton compte, **Microsillon** affiche le titre, l’artiste et la progression. La pause ou l’arrêt ramène le cadran précédent. Le son continue sur le lecteur Spotify choisi. Une panne du service fait revenir les bus après au plus trente secondes de données périmées. **Dissocier mon compte** efface l’autorisation mémorisée sur cette radio. [Lecture en cours](https://developer.spotify.com/documentation/web-api/reference/get-the-users-currently-playing-track)
 
+## Envoyer un message depuis Internet
+
+À partir de **v1.2.0**, la commande `matrice` envoie du texte chiffré au cadran depuis un autre Wi-Fi ou un partage de connexion 4G. La radio se connecte en HTTPS au relais public ntfy.sh. Le relais voit un identifiant aléatoire et l’heure de l’envoi. Seuls la radio et l’ordinateur associé possèdent la clé du texte. [API du relais](https://docs.ntfy.sh/subscribe/api/)
+
+Sur l’ordinateur, utilise Node.js 20 ou plus récent. La commande est fournie dans le dépôt sous `./tools/matrice.mjs` et dans les [fichiers de la version](https://github.com/ouaguenouni/Firmware_ESPMat/releases/latest). Tu peux lancer directement `./tools/matrice.mjs` à la place de `matrice`. Si `~/.local/bin` figure dans ton PATH, la commande suivante crée le raccourci depuis le dossier du dépôt.
+
+```sh
+mkdir -p ~/.local/bin
+ln -s "$PWD/tools/matrice.mjs" ~/.local/bin/matrice
+```
+
+1. Une fois à la maison, lance `matrice associer http://ADRESSE-DE-LA-MATRICE`. Compare le repère affiché dans le terminal à celui de la matrice, puis saisis dans le terminal les six chiffres de l’écran.
+2. Si seul le téléphone accède à la matrice, lance `matrice cle --lien http://ADRESSE-DE-LA-MATRICE` et ouvre le lien sur le téléphone. Touche **Associer cet ordinateur**. Copie la clé publique de la matrice dans `matrice lier CLE-DE-LA-MATRICE` sur l’ordinateur, compare les repères et valide les six chiffres sur le téléphone.
+3. Depuis n’importe quelle connexion Internet, lance `matrice "À table !"` pour un affichage de 20 secondes. Avec `matrice --duree 30 "J’arrive dans cinq minutes"`, l’affichage dure 30 secondes. La durée peut aller de 5 à 120 secondes. Les messages longs sont répartis sur plusieurs pages.
+
+La matrice consulte sa boîte environ toutes les 16 secondes quand le Wi-Fi est disponible. Si plusieurs messages arrivent ensemble, le plus récent prend la place. Une interruption de plus de deux minutes rend le message trop ancien. Le mode haut-parleur Bluetooth réserve la radio réseau et suspend la relève. Les cadrans actifs, y compris Spotify, reprennent après l’affichage.
+
+La clé dédiée P-256, compatible avec OpenSSH, reste dans `~/.config/espmat/ordinateur.pem`. L’échange ECDH et HKDF-SHA256 donnent une clé AES-256-GCM différente pour chaque association. La matrice mémorise le dernier horodatage accepté pour écarter les renvois, même après un redémarrage. Pour révoquer l’accès, ouvre **Messages à distance** sur `/radio`, choisis **Retirer l’ordinateur associé** et confirme sur place.
+
 ## Installer le mode Wi-Fi une première fois
 
 Cette opération concerne une matrice déjà programmée avec l’ancien firmware ESPMat et connectée au Wi-Fi de la maison. Son ancienne table de partitions possède un seul emplacement pour le programme. Le programme d’installation sauvegarde les 4 Mio sur ton ordinateur puis crée un emplacement pour la radio et un autre pour la maintenance. La matrice télécharge ensuite la version stable depuis GitHub.

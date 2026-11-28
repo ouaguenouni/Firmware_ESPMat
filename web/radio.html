@@ -18,7 +18,17 @@ form,section{padding:.75rem 0}label{display:block;font-weight:600;margin:.5rem 0
 <details><summary>Où trouver cet identifiant ?</summary><p>Ouvre ton application dans le <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noreferrer">tableau de bord Spotify</a>. Dans ses réglages, ajoute exactement <code>http://127.0.0.1:43819/callback</code> aux adresses de retour, active Web API et copie le Client ID. Une application en mode développement demande un compte propriétaire Premium.</p></details>
 <button class="primary">Associer mon compte Spotify</button></form>
 <form id="finish" hidden><label for="returned">Adresse de retour de Spotify</label><p>Après avoir accepté chez Spotify, copie l’adresse complète de l’onglet de retour ici, même si cet onglet indique que la connexion a échoué.</p><input id="returned" type="url" required autocomplete="off" spellcheck="false" placeholder="http://127.0.0.1:43819/callback?…"><div class="actions"><button>Terminer l’association</button></div></form>
-<p><button id="forget" hidden>Dissocier mon compte</button></p></section><p id="error" role="alert"></p></main>
+<p><button id="forget" hidden>Dissocier mon compte</button></p></section><p id="error" role="alert"></p>
+<section id="messages"><h2>Messages à distance</h2>
+<p>L’ordinateur chiffre le texte avant de l’envoyer au relais ntfy.sh. La matrice le récupère par Internet, l’affiche, puis reprend son cadran.</p>
+<p id="msg-status" role="status"></p>
+<form id="msg-start"><label for="msg-key">Clé publique de ton ordinateur</label><p>Sur ton ordinateur, la commande <code>matrice cle</code> te donne la ligne à coller ici.</p>
+<input id="msg-key" required maxlength="360" autocomplete="off" spellcheck="false" placeholder="ecdsa-sha2-nistp256 …">
+<button>Associer cet ordinateur</button></form><button id="msg-remove" hidden>Retirer l’ordinateur associé</button>
+<form id="msg-confirm" hidden><div id="msg-exchange"><label for="msg-peer">Clé publique de la matrice</label><input id="msg-peer" readonly>
+<p>Sur ton ordinateur, tape <code>matrice lier</code> suivi de cette clé. Compare le repère obtenu à celui de l’écran de la matrice.</p></div>
+<label for="msg-pin">Six chiffres affichés sur la matrice</label><input id="msg-pin" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off">
+<button>Valider le code</button></form><p id="msg-error" role="alert"></p></section></main>
 <script>
 'use strict';
 const $=id=>document.getElementById(id),callback='http://127.0.0.1:43819/callback';
@@ -73,5 +83,35 @@ window.addEventListener('message',e=>{
   if(e.data?.type==='matrix-spotify-callback')finish(e.data.url).catch(report);
 });
 $('forget').onclick=async()=>{try{await request('/api/radio/spotify',{action:'forget'});await refresh();}catch(e){report(e);}};
+function msgError(e){$('msg-error').textContent=e.message;}
+async function msgStatus(){
+  const value=await request('/api/messages');$('msg-remove').hidden=!value.paired;
+  $('msg-status').textContent=value.paired?'Un ordinateur est associé.':'Aucun ordinateur associé.';
+  if(value.paired && $('msg-confirm').hidden){
+    $('msg-status').textContent+=' Clé publique de la matrice pour la commande « matrice lier » : '+value.peer;
+    $('msg-status').style.overflowWrap='anywhere';
+  }
+}
+async function msgStart(action){
+  $('msg-error').textContent='';
+  const out=await request('/api/messages',{action,public:$('msg-key').value.trim()});
+  $('msg-peer').value=out.peer;$('msg-exchange').hidden=action==='remove';$('msg-pin').value='';
+  $('msg-confirm').hidden=false;
+}
+$('msg-start').onsubmit=e=>{e.preventDefault();msgStart('start').catch(msgError);};
+$('msg-remove').onclick=()=>msgStart('remove').catch(msgError);
+$('msg-peer').onclick=e=>e.target.select();
+$('msg-confirm').onsubmit=async e=>{
+  e.preventDefault();
+  try{await request('/api/messages',{action:'confirm',peer:$('msg-peer').value,code:$('msg-pin').value});
+    $('msg-confirm').hidden=true;$('msg-pin').value='';$('msg-error').textContent='';await msgStatus();
+  }catch(err){msgError(err);}
+};
+if(location.hash.startsWith('#messages?')){
+  const pub=new URLSearchParams(location.hash.split('?')[1]).get('cle');
+  if(pub)$('msg-key').value=pub.slice(0,360);
+  $('messages').scrollIntoView();
+}
+msgStatus().catch(msgError);
 document.addEventListener('visibilitychange',watch);watch();
 </script></html>

@@ -25,6 +25,7 @@
 #include "FirmwareUpdate.h"
 #include "FirmwareVersion.h"
 #include "SpotifyDisplay.h"
+#include "RemoteMessages.h"
 extern const char radioPage[] asm("_binary_web_radio_html_start");
 extern const uint8_t retroArtStart[] asm("_binary_media_retro_radio_bin_start");
 extern const uint8_t retroArtEnd[] asm("_binary_media_retro_radio_bin_end");
@@ -861,6 +862,7 @@ void setup() {
   const char* headers[] = {"X-Matrix-Control", "Accept-Encoding"};
   server.collectHeaders(headers, 2);
   registerFirmwareUpdate(server);
+  RemoteMessages::begin(server,settings);
   const auto panelTools = []() { sendPage(WEB_UI); };
   server.on("/", HTTP_GET, []() { sendPage(wifiSetupVisible() ? WEB_UI : MUSIC_UI); });
   server.on("/music", HTTP_GET, []() { sendPage(MUSIC_UI); });
@@ -1028,16 +1030,18 @@ void loop() {
   updateWiFi();
   updateWiFiScan();
   updateBluetoothSpeaker();
-  if (const char* code = firmwarePairingCode()) {
+  const char* updatePin=firmwarePairingCode();
+  if (const char* code = updatePin?updatePin:RemoteMessages::pairingCode()) {
     static uint32_t lastDraw = 0;
     if (millis() - lastDraw >= 200) {
       lastDraw = millis();
       panel->fillScreen(0);
       panel->setFont(&TomThumb);
       panel->setTextSize(1);
-      setupLine("CODE MAJ", 3, panel->color565(70, 195, 230));
+      setupLine(updatePin?"CODE MAJ":"LIEN ORDI", 1, panel->color565(70, 195, 230));
+      if(!updatePin)setupLine(RemoteMessages::fingerprint(),9,panel->color565(255,175,85));
       panel->setFont(nullptr);
-      setupLine(code, 16, panel->color565(255, 240, 200));
+      setupLine(code, updatePin?16:20, panel->color565(255, 240, 200));
       panel->flipDMABuffer();
     }
     delay(1);

@@ -5,6 +5,7 @@
 #include "Display.h"
 #include "RetroDisplay.h"
 #include "SpotifyDisplay.h"
+#include "RemoteMessages.h"
 #include "StreetSimulation.h"
 #include <esp_timer.h>
 #include "gift.h"
@@ -29,7 +30,7 @@ static int clockArtFrame=-1;
 extern const uint8_t radioArt[] asm("_binary_media_retro_radio_bin_start");
 static Retro::Frame radioFrame;
 static bool radioVisible=false;
-enum { CityWeather, YoutubeStats, StopBus, CorolBus, StopWeather, SpotifyPlayer, ServiceCount };
+enum { CityWeather, YoutubeStats, StopBus, CorolBus, StopWeather, SpotifyPlayer, RemoteInbox, ServiceCount };
 static LiveState::Service services[ServiceCount];
 static Acacias::Report busReports[2];
 static time_t morningBus[2]={};
@@ -112,8 +113,9 @@ static void networkWorker(void*) {
     Job job = pendingJob;
     Result r;r.service=job.service;r.generation=job.generation;
     const bool busJob=job.service==StopBus || job.service==CorolBus;
-    DynamicJsonDocument doc(busJob || job.service==SpotifyPlayer ? 0 : job.service==StopWeather ? 2048 : 16384);
-    if(job.service==SpotifyPlayer){SpotifyDisplay::fetch();}
+    DynamicJsonDocument doc(busJob || job.service==SpotifyPlayer || job.service==RemoteInbox ? 0 : job.service==StopWeather ? 2048 : 16384);
+    if(job.service==RemoteInbox){RemoteMessages::fetch();}
+    else if(job.service==SpotifyPlayer){SpotifyDisplay::fetch();}
     else if(job.service==0) {
       r.place=job.place;r.hasPlace=job.hasPlace;
       if(job.locate || job.city[0] || !job.hasPlace) {
@@ -309,7 +311,8 @@ static void processNetwork(uint32_t now,bool online) {
   Result r;
   if(results && xQueueReceive(results,&r,0)==pdTRUE) {
     workerBusy=false;auto& s=services[r.service];
-    if(r.service==SpotifyPlayer){SpotifyDisplay::finish(now);}
+    if(r.service==RemoteInbox){RemoteMessages::finish(now);}
+    else if(r.service==SpotifyPlayer){SpotifyDisplay::finish(now);}
     else if(s.finish(r.generation,r.ok,now,r.error)) {
       if(r.service==0 && r.hasPlace){place=r.place;hasPlace=true;cityQuery="";locatePending=false;
         store->putFloat("lat",place.lat);store->putFloat("lon",place.lon);store->putString("city",place.name);}
@@ -333,13 +336,14 @@ static void processNetwork(uint32_t now,bool online) {
     }
   }
   if(!online || workerBusy || !results || speakerUsesRadio())return;
-  const uint8_t priority[]={StopBus,CorolBus,SpotifyPlayer,StopWeather,CityWeather,YoutubeStats};
+  const uint8_t priority[]={StopBus,CorolBus,RemoteInbox,SpotifyPlayer,StopWeather,CityWeather,YoutubeStats};
   for(auto i:priority) {
-    if(i==SpotifyPlayer){
-      if(time(nullptr)<1600000000 || !SpotifyDisplay::prepare(now))continue;
+    if(i==SpotifyPlayer || i==RemoteInbox){
+      const bool inbox=i==RemoteInbox;
+      if(time(nullptr)<1600000000 || !(inbox?RemoteMessages::prepare(now):SpotifyDisplay::prepare(now)))continue;
       pendingJob={};pendingJob.service=i;
-      workerBusy=xTaskCreate(networkWorker,"matrix-spotify",12288,nullptr,1,nullptr)==pdPASS;
-      if(!workerBusy)SpotifyDisplay::noWorker(now);
+      workerBusy=xTaskCreate(networkWorker,inbox?"matrix-inbox":"matrix-spotify",12288,nullptr,1,nullptr)==pdPASS;
+      if(!workerBusy){if(inbox)RemoteMessages::noWorker(now);else SpotifyDisplay::noWorker(now);}
       break;
     }
     uint32_t interval=600000;
@@ -415,6 +419,10 @@ void liveTick(bool diagnostic) {
   if(!matrix || diagnostic || hold || mode==0){clockArtFrame=-1;radioVisible=false;return;}
   if(uint32_t(now-drawnAt)<50)return;
   drawnAt=now;
+  if(RemoteMessages::render(radioFrame,now)){
+    PanelCanvas canvas;radioFrame.draw(canvas);matrix->flipDMABuffer();
+    clockArtFrame=-1;radioVisible=true;return;
+  }
   if(giftRender(matrix,globalPalette,now)){clockArtFrame=-1;radioVisible=false;return;}
   int showing=giftMode(now,youtubeKey.length());if(!showing)showing=mode;
   const bool song=online && SpotifyDisplay::playing(now);
